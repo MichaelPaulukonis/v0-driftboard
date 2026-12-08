@@ -84,7 +84,7 @@ To run Driftboard in development mode with hot reload:
 docker-compose --profile dev up driftboard-dev --build
 ```
 
-This will mount your local code into the container and enable hot reloading.
+This will mount your local code into the container and enable hot reloading. Like `pnpm dev`, it loads `.env.development.local` (for `dev`) ahead of `.env.local` if present - see [firebase-setup.md](./firebase-setup.md#7-switching-between-dev-prod-and-emulators).
 
 ## Docker Commands
 

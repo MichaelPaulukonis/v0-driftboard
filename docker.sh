@@ -86,7 +86,9 @@ run_prod() {
 
 # Run development container
 run_dev() {
-    check_env
+    if [ ! -f ".env.development.local" ] && [ ! -f ".env.local" ]; then
+        check_env
+    fi
     print_status "Starting Driftboard in development mode..."
     docker-compose --profile dev up driftboard-dev
 }

@@ -21,6 +21,7 @@ Thumbs.db
 
 # Ignore environment files - these should be passed in during runtime
 .env
+.env.dev
 .env.local
 .env.*.local
 

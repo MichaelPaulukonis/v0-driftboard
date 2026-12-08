@@ -45,6 +45,18 @@ function getFirebaseInstances() {
     };
   }
 
+  if (
+    process.env.NODE_ENV === "development" &&
+    !useEmulator &&
+    firebaseConfig.projectId === "v0-driftboard-clone" &&
+    process.env.NEXT_PUBLIC_ALLOW_PROD_IN_DEV !== "true"
+  ) {
+    throw new Error(
+      "Refusing to run next dev against prod Firebase project (v0-driftboard-clone). " +
+        "Link .env.dev to .env.development.local, or use pnpm dev:prod / pnpm dev:emulator.",
+    );
+  }
+
   const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
   const auth = getAuth(app);
   const db = getFirestore(app);

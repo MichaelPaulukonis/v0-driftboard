@@ -6,6 +6,8 @@
   "scripts": {
     "build": "next build",
     "dev": "next dev -p 3001",
+    "dev:emulator": "NEXT_PUBLIC_USE_EMULATOR=true NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-driftboard next dev -p 3001",
+    "dev:prod": "set -a && . ./.env.local && set +a && NEXT_PUBLIC_ALLOW_PROD_IN_DEV=true next dev -p 3001",
     "lint": "next lint",
     "preinstall": "npx only-allow pnpm",
     "start": "next start",

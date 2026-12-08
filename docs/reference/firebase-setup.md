@@ -89,8 +89,17 @@ For administrative scripts (like data migrations or cleanup), you need a Firebas
 
 ## 7. Switching Between `dev`, `prod`, and Emulators
 
-- **Prod (`v0-driftboard-clone`):** `.env.local` holds the production web app config.
-- **Dev (`driftboard-backend`):** `.env.dev` holds the dev web app config. To run the Next.js dev server against `dev`, copy `.env.dev` to `.env.development.local` (Next.js loads `.env.development.local` ahead of `.env.local` during `pnpm dev`), or pass `--env-file=.env.dev` to scripts/MCP.
+- **Prod (`v0-driftboard-clone`):** `.env.local` holds the production web app config (used by `pnpm build`, `pnpm start`, `./docker.sh prod`, and the `driftboard` MCP server).
+- **Dev (`driftboard-backend`):** `.env.dev` holds the dev web app config. Symlink (or copy) `.env.dev` to `.env.development.local` so `pnpm dev` and `./docker.sh dev` hit `dev` by default (`next dev` loads `.env.development.local` ahead of `.env.local`, while `next build` ignores it):
+
+  ```sh
+  ln -sfn .env.dev .env.development.local
+  pnpm dev
+  ```
+
+- **Override target for a single dev run:**
+  - `pnpm dev:emulator` - local Auth + Firestore emulators (`demo-driftboard`; start `pnpm emulators` in another terminal)
+  - `pnpm dev:prod` - explicitly run `next dev` against `.env.local` (`v0-driftboard-clone`; sets `NEXT_PUBLIC_ALLOW_PROD_IN_DEV=true` to bypass the dev-mode prod guard in `lib/firebase.ts`)
 - **Seed `dev` with multi-user test data:**
 
   ```sh
@@ -98,5 +107,3 @@ For administrative scripts (like data migrations or cleanup), you need a Firebas
   ```
 
   This runs `tests/integration/seed.ts` against `.env.dev`, creating four test accounts (`owner@example.test`, `editor@example.test`, `viewer@example.test`, `outsider@example.test`; default password `pw-driftboard-seed-2026` or `DRIFTBOARD_SEED_PASSWORD`) and populating owned, shared, outsider, and soft-deleted boards/lists/cards/comments.
-
-- **Local emulators (`demo-driftboard`):** run `pnpm emulators` in one terminal and `NEXT_PUBLIC_USE_EMULATOR=true pnpm dev` in another.
