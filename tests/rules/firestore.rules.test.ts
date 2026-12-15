@@ -9,6 +9,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -582,6 +583,34 @@ describe("cards_current: attribution", () => {
       updateDoc(doc(db(BOB), "cards_current/c1"), {
         assigneeIds: BOB,
         ...updateFields(BOB),
+      }),
+    );
+  });
+
+  it("createdBy cannot be deleted", async () => {
+    await assertFails(
+      updateDoc(doc(db(BOB), "cards_current/c1"), {
+        createdBy: deleteField(),
+        ...updateFields(BOB),
+      }),
+    );
+  });
+
+  it("creating a card with a non-list assigneeIds is rejected", async () => {
+    await assertFails(
+      setDoc(doc(db(BOB), "cards_current/cn"), {
+        listId: "l1",
+        title: "n",
+        assigneeIds: "bob",
+        ...createFields(BOB),
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(db(BOB), "cards_current/cl"), {
+        listId: "l1",
+        title: "l",
+        assigneeIds: [BOB],
+        ...createFields(BOB),
       }),
     );
   });

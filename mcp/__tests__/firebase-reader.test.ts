@@ -348,6 +348,24 @@ describe("attribution", () => {
     });
   });
 
+  it("search_cards looks up members only for boards with hits", async () => {
+    const s = makeServices({
+      boards: [board("b1", "Work"), board("b2", "Other")],
+      lists: { b1: [list("l1", "b1", 0)], b2: [list("l9", "b2", 0)] },
+      cards: [...attributed, card("c9", "l9", 0, { title: "Unrelated" })],
+      members,
+    });
+    await createFirebaseReader("u1", s).searchCards("Card c");
+    expect(s.boardService.getBoardSharingData).toHaveBeenCalledTimes(1);
+    expect(s.boardService.getBoardSharingData).toHaveBeenCalledWith("b1");
+  });
+
+  it("search_cards skips the lookup when nothing matches", async () => {
+    const s = services();
+    expect(await createFirebaseReader("u1", s).searchCards("zzz")).toEqual([]);
+    expect(s.boardService.getBoardSharingData).not.toHaveBeenCalled();
+  });
+
   it("omits attribution if member lookup fails", async () => {
     const s = services();
     s.boardService.getBoardSharingData.mockRejectedValueOnce(new Error("x"));

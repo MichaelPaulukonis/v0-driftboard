@@ -14,6 +14,9 @@ import { cardService } from "@/lib/firebase-service";
 vi.mock("../activity-log", () => ({ ActivityLog: () => <div /> }));
 vi.mock("../comments-section", () => ({ CommentsSection: () => <div /> }));
 
+const mockToast = vi.fn();
+vi.mock("../ui/use-toast", () => ({ useToast: () => ({ toast: mockToast }) }));
+
 vi.mock("@/lib/firebase-service", () => ({
   cardService: { updateCard: vi.fn().mockResolvedValue(undefined) },
 }));
@@ -22,6 +25,7 @@ const members: BoardMembers = {
   alice: { displayName: "Alice Smith", role: "owner" },
   bob: { displayName: "Bob Jones", role: "editor" },
   carol: { displayName: "Carol King", role: "viewer" },
+  dan: { displayName: "Dan Brown", role: "editor" },
 };
 
 const baseCard: Card = {
@@ -72,6 +76,19 @@ describe("CardDetailDialog attribution", () => {
     expect(
       screen.getByRole("button", { name: /assignees/i }),
     ).toHaveTextContent("Bob Jones");
+  });
+
+  it("the picker button holds no list markup", () => {
+    renderDialog();
+    const button = screen.getByRole("button", { name: /assignees/i });
+    expect(button.querySelector("ul, li")).toBeNull();
+  });
+
+  it("shows Unassigned when nobody is assigned", () => {
+    renderDialog({ ...baseCard, assigneeIds: [] });
+    expect(
+      screen.getByRole("button", { name: /assignees/i }),
+    ).toHaveTextContent("Unassigned");
   });
 
   it("hides attribution on a personal board", () => {
@@ -139,6 +156,53 @@ describe("CardDetailDialog attribution", () => {
           assigneeIds: [],
         },
       ),
+    );
+  });
+
+  it("rapid toggles compose and save in order", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    vi.mocked(cardService.updateCard).mockImplementationOnce(
+      () => new Promise<void>((r) => (release = r)),
+    );
+    renderDialog();
+    await user.click(screen.getByRole("button", { name: /assignees/i }));
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: /carol king/i }),
+    );
+    await user.click(
+      screen.getByRole("menuitemcheckbox", { name: /dan brown/i }),
+    );
+    // Second save waits for the first.
+    expect(cardService.updateCard).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole("menuitemcheckbox", { name: /carol king/i }),
+    ).toHaveAttribute("aria-checked", "true");
+    release();
+    await waitFor(() =>
+      expect(cardService.updateCard).toHaveBeenCalledTimes(2),
+    );
+    expect(vi.mocked(cardService.updateCard).mock.calls[1][2]).toEqual({
+      assigneeIds: ["bob", "carol", "dan"],
+    });
+  });
+
+  it("reverts and reports when a save fails", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    vi.mocked(cardService.updateCard).mockRejectedValueOnce(new Error("no"));
+    renderDialog();
+    await user.click(screen.getByRole("button", { name: /assignees/i }));
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: /carol king/i }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("menuitemcheckbox", { name: /carol king/i }),
+      ).toHaveAttribute("aria-checked", "false"),
+    );
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ variant: "destructive" }),
     );
   });
 });

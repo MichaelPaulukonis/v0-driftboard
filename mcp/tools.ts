@@ -136,7 +136,7 @@ function registerWriteTools(server: McpServer, writer: DriftboardWriter) {
     {
       title: "Create card",
       description:
-        "Create a card at the bottom of a list. Returns the new card.",
+        "Create a card at the bottom of a list. Returns the new card. Cards returned by write tools omit createdBy/assignees; use get_card for those.",
       inputSchema: {
         listId: listIdArg,
         title: z.string().min(1).describe("Card title"),

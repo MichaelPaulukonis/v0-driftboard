@@ -1077,10 +1077,14 @@ export const cardService = {
           const listSnap = await transaction.get(
             doc(db, "lists_current", docSnap.data().listId),
           );
-          const boardId = listSnap.data()?.boardId;
+          const boardId = listSnap.exists()
+            ? listSnap.data()?.boardId
+            : undefined;
+          if (!boardId) throw new Error("Card's list or board not found");
           const boardSnap = await transaction.get(
             doc(db, "boards_current", boardId),
           );
+          if (!boardSnap.exists()) throw new Error("Board not found");
           const ownerId = boardSnap.data()?.ownerId || boardSnap.data()?.userId;
           for (const uid of assigneeIds) {
             if (uid === ownerId) continue;

@@ -114,26 +114,35 @@ export function createFirebaseReader(
     }
   };
 
-  const loadBoardDetail = async (board: Board): Promise<BoardDetail> => {
+  // Active lists in position order, each with its active cards in position order.
+  const loadBoardContent = async (board: Board) => {
     const lists = await services.listService.getBoardLists(board.id);
-    const members = await loadMembers(board.id);
     const cards = await services.cardService.getBoardCards(
       lists.map((l) => l.id),
     );
+    return lists
+      .sort((a, b) => a.position - b.position)
+      .map((list) => ({
+        list,
+        cards: cards
+          .filter((c) => c.listId === list.id)
+          .sort((a, b) => a.position - b.position),
+      }));
+  };
 
+  const loadBoardDetail = async (board: Board): Promise<BoardDetail> => {
+    const [content, members] = await Promise.all([
+      loadBoardContent(board),
+      loadMembers(board.id),
+    ]);
     return {
       board: toBoardSummary(board),
-      lists: lists
-        .sort((a, b) => a.position - b.position)
-        .map((list) => ({
-          id: list.id,
-          title: list.title,
-          position: list.position,
-          cards: cards
-            .filter((c) => c.listId === list.id)
-            .sort((a, b) => a.position - b.position)
-            .map((c) => toCardSummary(c, members)),
-        })),
+      lists: content.map(({ list, cards }) => ({
+        id: list.id,
+        title: list.title,
+        position: list.position,
+        cards: cards.map((c) => toCardSummary(c, members)),
+      })),
     };
   };
 
@@ -188,18 +197,20 @@ export function createFirebaseReader(
 
     const hits: CardHit[] = [];
     for (const board of targets) {
-      const detail = await loadBoardDetail(board);
-      for (const list of detail.lists) {
-        for (const card of list.cards) {
+      // Members are looked up only for boards with a match.
+      let members: Promise<BoardMembers | undefined> | undefined;
+      for (const { list, cards } of await loadBoardContent(board)) {
+        for (const card of cards) {
           const haystack =
             `${card.title}\n${card.description ?? ""}`.toLowerCase();
           if (!haystack.includes(needle)) continue;
+          members ??= loadMembers(board.id);
           hits.push({
             boardId: board.id,
             boardTitle: board.title,
             listId: list.id,
             listTitle: list.title,
-            card,
+            card: toCardSummary(card, await members),
           });
           if (hits.length >= max) return hits;
         }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useId } from "react";
+import { useState, useEffect, useCallback, useId, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -27,7 +27,6 @@ import { Textarea } from "./ui/textarea";
 import { ActivityLog } from "./activity-log";
 import { useBoardContext } from "@/contexts/board-context";
 import { resolveMember } from "@/lib/members";
-import { AssigneeBadges } from "./assignee-badges";
 
 interface CardDetailDialogProps {
   card: Card;
@@ -106,7 +105,26 @@ export function CardDetailDialog({
     [canEdit, card, onCardUpdated, toast, user],
   );
 
-  const assigneeIds = card.assigneeIds ?? [];
+  // Assignees: the picker stays open for multi-select, and card.assigneeIds only
+  // refreshes once a save round-trips. So clicks update `assigneeIds` at once,
+  // and saves run one at a time, each applying its toggle to the last saved list.
+  const [assigneeIds, setAssigneeIds] = useState<string[]>(
+    card.assigneeIds ?? [],
+  );
+  const savedAssignees = useRef<string[]>(card.assigneeIds ?? []);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const pendingSaves = useRef(0);
+  const saveFailed = useRef(false);
+  const cardAssigneesKey = (card.assigneeIds ?? []).join(",");
+
+  useEffect(() => {
+    // Take updates from the realtime listener only while no saves are queued.
+    if (pendingSaves.current > 0) return;
+    savedAssignees.current = card.assigneeIds ?? [];
+    setAssigneeIds(card.assigneeIds ?? []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card.id, cardAssigneesKey]);
+
   // Current members, plus any departed assignee so they can still be removed.
   const assigneeOptions = [
     ...Object.keys(boardMembers ?? {}),
@@ -114,23 +132,39 @@ export function CardDetailDialog({
   ].map((id) => resolveMember(id, boardMembers));
 
   const handleToggleAssignee = useCallback(
-    async (memberId: string, checked: boolean) => {
+    (memberId: string, checked: boolean) => {
       if (!canEdit) return;
-      const current = card.assigneeIds ?? [];
-      const next = checked
-        ? [...current.filter((id) => id !== memberId), memberId]
-        : current.filter((id) => id !== memberId);
-      try {
-        await cardService.updateCard(card.id, user.uid, { assigneeIds: next });
-        onCardUpdated({ ...card, assigneeIds: next });
-      } catch (error) {
-        console.error("Error updating card assignees:", error);
-        toast({
-          title: "Error updating assignees",
-          description: "Could not save changes. Please try again.",
-          variant: "destructive",
-        });
-      }
+      const toggle = (ids: string[]) =>
+        checked
+          ? [...ids.filter((id) => id !== memberId), memberId]
+          : ids.filter((id) => id !== memberId);
+      setAssigneeIds(toggle);
+      pendingSaves.current += 1;
+      saveQueue.current = saveQueue.current.then(async () => {
+        const next = toggle(savedAssignees.current);
+        try {
+          await cardService.updateCard(card.id, user.uid, {
+            assigneeIds: next,
+          });
+          savedAssignees.current = next;
+          onCardUpdated({ ...card, assigneeIds: next });
+        } catch (error) {
+          console.error("Error updating card assignees:", error);
+          saveFailed.current = true;
+          toast({
+            title: "Error updating assignees",
+            description: "Could not save changes. Please try again.",
+            variant: "destructive",
+          });
+        } finally {
+          pendingSaves.current -= 1;
+          // Once the queue drains after a failure, show what was actually saved.
+          if (pendingSaves.current === 0 && saveFailed.current) {
+            saveFailed.current = false;
+            setAssigneeIds(savedAssignees.current);
+          }
+        }
+      });
     },
     [canEdit, card, onCardUpdated, toast, user],
   );
@@ -258,10 +292,6 @@ export function CardDetailDialog({
                         className="h-auto min-h-8 gap-2 py-1"
                         aria-labelledby={`${assigneeHeadingId} ${assigneeValueId}`}
                       >
-                        <AssigneeBadges
-                          assigneeIds={assigneeIds}
-                          boardMembers={boardMembers}
-                        />
                         <span id={assigneeValueId} className="text-xs">
                           {assigneeIds.length > 0
                             ? assigneeIds

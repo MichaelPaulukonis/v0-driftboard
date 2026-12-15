@@ -2047,6 +2047,35 @@ describe("cardService.updateCard assignees", () => {
     expect(written(tx)).not.toHaveProperty("listId");
   });
 
+  it("fails clearly when the card's list is missing", async () => {
+    const tx = assigneeTransaction(["bob"]);
+    tx.get.mockImplementation(async (ref: { path: string }) =>
+      ref.path === "cards_current/c1"
+        ? {
+            exists: () => true,
+            data: () => ({ listId: "gone" }) as Record<string, unknown>,
+          }
+        : { exists: () => false, data: () => ({}) as Record<string, unknown> },
+    );
+    await expect(
+      cardService.updateCard("c1", "owner1", { assigneeIds: ["bob"] }),
+    ).rejects.toThrow(/list or board not found/i);
+    expect(tx.update).not.toHaveBeenCalled();
+  });
+
+  it("fails clearly when the board is missing", async () => {
+    const tx = assigneeTransaction(["bob"]);
+    const base = tx.get.getMockImplementation()!;
+    tx.get.mockImplementation(async (ref: { path: string }) =>
+      ref.path === "boards_current/b1"
+        ? { exists: () => false, data: () => ({}) as Record<string, unknown> }
+        : base(ref),
+    );
+    await expect(
+      cardService.updateCard("c1", "owner1", { assigneeIds: ["bob"] }),
+    ).rejects.toThrow(/board not found/i);
+  });
+
   it("does not read the board when assignees are not being changed", async () => {
     const tx = assigneeTransaction([]);
     await cardService.updateCard("c1", "owner1", { title: "New" });
