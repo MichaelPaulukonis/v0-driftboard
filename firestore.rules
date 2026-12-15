@@ -80,6 +80,12 @@ service cloud.firestore {
         && !existsAfter(invitePath);
     }
 
+    // assigneeIds, when present, must be a list (of UIDs).
+    function hasValidAssignees() {
+      return !('assigneeIds' in request.resource.data)
+        || request.resource.data.assigneeIds is list;
+    }
+
     // --- Collection Rules ---
 
     match /activities/{activityId} {
@@ -204,10 +210,15 @@ service cloud.firestore {
         isBoardOwner(getBoardIdFromList(resource.data.listId))
       );
       allow create: if isAuthenticated() && hasRequiredCreateFields() &&
-        canEditBoard(getBoardIdFromList(request.resource.data.listId));
+        canEditBoard(getBoardIdFromList(request.resource.data.listId)) &&
+        hasValidAssignees();
       // A card may move between lists, but only within its own board.
+      // createdBy is immutable (.get() so legacy cards without it stay updatable).
+      // Assignee membership is checked in the service, not here.
       allow update: if isAuthenticated() && hasRequiredUpdateFields()
         && canEditBoard(getBoardIdFromList(resource.data.listId))
+        && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null)
+        && hasValidAssignees()
         && (
           request.resource.data.listId == resource.data.listId ||
           getBoardIdFromList(request.resource.data.listId) == getBoardIdFromList(resource.data.listId)

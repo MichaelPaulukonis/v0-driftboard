@@ -9,6 +9,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -537,6 +538,88 @@ describe("cards_current: moves stay within a board", () => {
         listId: "l1",
         title: "z",
         ...createFields(MALLORY),
+      }),
+    );
+  });
+});
+
+describe("cards_current: attribution", () => {
+  it("an editor cannot change createdBy", async () => {
+    await assertFails(
+      updateDoc(doc(db(BOB), "cards_current/c1"), {
+        createdBy: BOB,
+        ...updateFields(BOB),
+      }),
+    );
+  });
+
+  it("a legacy card without createdBy is still updatable", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "cards_current/legacy"), {
+        status: "active",
+        listId: "l1",
+        title: "Old",
+      });
+    });
+    await assertSucceeds(
+      updateDoc(doc(db(BOB), "cards_current/legacy"), {
+        title: "Renamed",
+        ...updateFields(BOB),
+      }),
+    );
+  });
+
+  it("an editor can set assigneeIds to a list", async () => {
+    await assertSucceeds(
+      updateDoc(doc(db(BOB), "cards_current/c1"), {
+        assigneeIds: [BOB, CAROL],
+        ...updateFields(BOB),
+      }),
+    );
+  });
+
+  it("a non-list assigneeIds is rejected", async () => {
+    await assertFails(
+      updateDoc(doc(db(BOB), "cards_current/c1"), {
+        assigneeIds: BOB,
+        ...updateFields(BOB),
+      }),
+    );
+  });
+
+  it("createdBy cannot be deleted", async () => {
+    await assertFails(
+      updateDoc(doc(db(BOB), "cards_current/c1"), {
+        createdBy: deleteField(),
+        ...updateFields(BOB),
+      }),
+    );
+  });
+
+  it("creating a card with a non-list assigneeIds is rejected", async () => {
+    await assertFails(
+      setDoc(doc(db(BOB), "cards_current/cn"), {
+        listId: "l1",
+        title: "n",
+        assigneeIds: "bob",
+        ...createFields(BOB),
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(db(BOB), "cards_current/cl"), {
+        listId: "l1",
+        title: "l",
+        assigneeIds: [BOB],
+        ...createFields(BOB),
+      }),
+    );
+  });
+
+  it("a viewer cannot change assignees", async () => {
+    await assertFails(
+      updateDoc(doc(db(CAROL), "cards_current/c1"), {
+        assigneeIds: [CAROL],
+        ...updateFields(CAROL),
       }),
     );
   });

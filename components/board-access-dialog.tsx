@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { LoadingSpinner } from "@/components/loading-spinner";
 import { boardService } from "@/lib/firebase-service";
+import { getInitials } from "@/lib/members";
 import { Users, User, Shield, ShieldAlert } from "lucide-react";
 
 interface BoardAccessDialogProps {
@@ -63,19 +64,6 @@ export function BoardAccessDialog({
 
     fetchMembers();
   }, [boardId, isOpen, initialMembers]);
-
-  const getInitials = (name: string, email?: string) => {
-    if (name && name !== "Unknown" && !name.includes("@")) {
-      return name
-        .split(" ")
-        .map((n) => n[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2);
-    }
-    const target = email || name;
-    return target.slice(0, 2).toUpperCase();
-  };
 
   const getRoleBadge = (role: string) => {
     switch (role) {

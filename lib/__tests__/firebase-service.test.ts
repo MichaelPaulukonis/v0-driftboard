@@ -1956,3 +1956,129 @@ describe("Firebase Services", () => {
     });
   });
 });
+
+describe("cardService.updateCard assignees", () => {
+  // Path-routed transaction: card c1 in list l1 on board b1 owned by owner1;
+  // `members` have board_memberships docs.
+  const assigneeTransaction = (members: string[]) => {
+    const docs: Record<string, Record<string, unknown>> = {
+      "cards_current/c1": {
+        listId: "l1",
+        status: "active",
+        title: "Card",
+        createdBy: "owner1",
+      },
+      "lists_current/l1": { boardId: "b1" },
+      "boards_current/b1": { ownerId: "owner1", userId: "owner1" },
+    };
+    for (const m of members)
+      docs[`board_memberships/b1_${m}`] = { role: "editor" };
+    const tx = {
+      get: vi.fn(async (ref: { path: string }) => ({
+        exists: () => ref.path in docs,
+        data: () => docs[ref.path],
+      })),
+      set: vi.fn(),
+      update: vi.fn(),
+    };
+    vi.mocked(runTransaction)
+      .mockReset()
+      .mockImplementation((async (
+        _db: unknown,
+        fn: (t: typeof tx) => unknown,
+      ) => fn(tx)) as any);
+    return tx;
+  };
+
+  const written = (tx: ReturnType<typeof assigneeTransaction>) =>
+    tx.update.mock.calls[0][1];
+  const snapshot = (tx: ReturnType<typeof assigneeTransaction>) =>
+    tx.set.mock.calls[0][1].snapshot;
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it("assigns one member", async () => {
+    const tx = assigneeTransaction(["bob"]);
+    await cardService.updateCard("c1", "owner1", { assigneeIds: ["bob"] });
+    expect(written(tx).assigneeIds).toEqual(["bob"]);
+  });
+
+  it("assigns several members and the owner", async () => {
+    const tx = assigneeTransaction(["bob", "carol"]);
+    await cardService.updateCard("c1", "bob", {
+      assigneeIds: ["bob", "carol", "owner1"],
+    });
+    expect(written(tx).assigneeIds).toEqual(["bob", "carol", "owner1"]);
+  });
+
+  it("de-duplicates assignees", async () => {
+    const tx = assigneeTransaction(["bob"]);
+    await cardService.updateCard("c1", "owner1", {
+      assigneeIds: ["bob", "bob", "owner1"],
+    });
+    expect(written(tx).assigneeIds).toEqual(["bob", "owner1"]);
+  });
+
+  it("rejects the update if any assignee is not a board member", async () => {
+    const tx = assigneeTransaction(["bob"]);
+    await expect(
+      cardService.updateCard("c1", "owner1", { assigneeIds: ["bob", "dave"] }),
+    ).rejects.toThrow(/not a member/i);
+    expect(tx.update).not.toHaveBeenCalled();
+    expect(tx.set).not.toHaveBeenCalled();
+  });
+
+  it("clears assignees with an empty array, without membership reads", async () => {
+    const tx = assigneeTransaction([]);
+    await cardService.updateCard("c1", "owner1", { assigneeIds: [] });
+    expect(written(tx).assigneeIds).toEqual([]);
+    expect(tx.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("records assignees in the history snapshot and leaves status alone", async () => {
+    const tx = assigneeTransaction(["bob"]);
+    await cardService.updateCard("c1", "owner1", { assigneeIds: ["bob"] });
+    expect(snapshot(tx)).toMatchObject({
+      assigneeIds: ["bob"],
+      status: "active",
+      listId: "l1",
+    });
+    expect(written(tx)).not.toHaveProperty("status");
+    expect(written(tx)).not.toHaveProperty("listId");
+  });
+
+  it("fails clearly when the card's list is missing", async () => {
+    const tx = assigneeTransaction(["bob"]);
+    tx.get.mockImplementation(async (ref: { path: string }) =>
+      ref.path === "cards_current/c1"
+        ? {
+            exists: () => true,
+            data: () => ({ listId: "gone" }) as Record<string, unknown>,
+          }
+        : { exists: () => false, data: () => ({}) as Record<string, unknown> },
+    );
+    await expect(
+      cardService.updateCard("c1", "owner1", { assigneeIds: ["bob"] }),
+    ).rejects.toThrow(/list or board not found/i);
+    expect(tx.update).not.toHaveBeenCalled();
+  });
+
+  it("fails clearly when the board is missing", async () => {
+    const tx = assigneeTransaction(["bob"]);
+    const base = tx.get.getMockImplementation()!;
+    tx.get.mockImplementation(async (ref: { path: string }) =>
+      ref.path === "boards_current/b1"
+        ? { exists: () => false, data: () => ({}) as Record<string, unknown> }
+        : base(ref),
+    );
+    await expect(
+      cardService.updateCard("c1", "owner1", { assigneeIds: ["bob"] }),
+    ).rejects.toThrow(/board not found/i);
+  });
+
+  it("does not read the board when assignees are not being changed", async () => {
+    const tx = assigneeTransaction([]);
+    await cardService.updateCard("c1", "owner1", { title: "New" });
+    expect(tx.get).toHaveBeenCalledTimes(1);
+  });
+});

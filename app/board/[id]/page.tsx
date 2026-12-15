@@ -28,6 +28,8 @@ import type {
   Card,
   ColumnMap,
   BoardContextValue,
+  BoardMembers,
+  BoardRole,
 } from "@/lib/types";
 import {
   useBoardRealtime,
@@ -55,6 +57,7 @@ import { LoadingSpinner } from "@/components/loading-spinner";
 import { BoardContext } from "@/contexts/board-context";
 import { Badge } from "@/components/ui/badge";
 import { canPerformAction, type PermissionAction } from "@/lib/permissions";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 const noop = () => {};
 
@@ -79,6 +82,11 @@ export default function BoardPage() {
     trackPendingMove,
     resyncFromLatest,
   } = useBoardRealtime(boardId, boardReady);
+
+  const [sharing, setSharing] = useState<{
+    isShared: boolean;
+    boardMembers?: BoardMembers;
+  }>({ isShared: false });
 
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,6 +143,34 @@ export default function BoardPage() {
       active = false;
     };
   }, [userId, boardId, router]);
+
+  // Members for card attribution (creator/assignees). Fetched once per board
+  // load; a member who joins mid-session shows as "Former member" until refresh.
+  useEffect(() => {
+    if (!boardReady || !isFeatureEnabled("ENABLE_SHARED_BOARDS")) return;
+    let active = true;
+    boardService
+      .getBoardSharingData(boardId)
+      .then(({ isShared, members }) => {
+        if (!active) return;
+        const boardMembers: BoardMembers = {};
+        for (const m of members) {
+          boardMembers[m.userId] = {
+            displayName: m.displayName,
+            role: m.role as BoardRole,
+          };
+        }
+        setSharing({ isShared, boardMembers });
+      })
+      .catch((err) => {
+        // Cards render without attribution.
+        console.error("Error loading board members:", err);
+      });
+    return () => {
+      active = false;
+      setSharing({ isShared: false });
+    };
+  }, [boardId, boardReady]);
 
   useEffect(() => {
     if (realtimeError) router.push("/");
@@ -458,8 +494,17 @@ export default function BoardPage() {
       userRole: board?.userRole,
       can: (action: PermissionAction) =>
         canPerformAction(board?.userRole, action),
+      isShared: sharing.isShared,
+      boardMembers: sharing.boardMembers,
     };
-  }, [reorderCard, reorderList, moveCard, instanceId, board?.userRole]);
+  }, [
+    reorderCard,
+    reorderList,
+    moveCard,
+    instanceId,
+    board?.userRole,
+    sharing,
+  ]);
 
   if (boardLoading || (board && (!boardReady || realtimeLoading))) {
     return (

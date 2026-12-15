@@ -1049,7 +1049,15 @@ export const cardService = {
     cardId: string,
     userId: string,
     updates: Partial<
-      Pick<Card, "title" | "description" | "listId" | "position" | "status">
+      Pick<
+        Card,
+        | "title"
+        | "description"
+        | "listId"
+        | "position"
+        | "status"
+        | "assigneeIds"
+      >
     >,
     options?: WriteOptions,
   ): Promise<void> {
@@ -1057,6 +1065,38 @@ export const cardService = {
     await runTransaction(db, async (transaction) => {
       const docSnap = await transaction.get(cardRef);
       if (!docSnap.exists()) throw new Error("Card not found");
+      if (updates.assigneeIds) {
+        // Set semantics: the caller sends the full list. Every assignee must be
+        // the board owner or hold a membership. Rules only check it's a list.
+        updates = {
+          ...updates,
+          assigneeIds: [...new Set(updates.assigneeIds)],
+        };
+        const assigneeIds = updates.assigneeIds!;
+        if (assigneeIds.length > 0) {
+          const listSnap = await transaction.get(
+            doc(db, "lists_current", docSnap.data().listId),
+          );
+          const boardId = listSnap.exists()
+            ? listSnap.data()?.boardId
+            : undefined;
+          if (!boardId) throw new Error("Card's list or board not found");
+          const boardSnap = await transaction.get(
+            doc(db, "boards_current", boardId),
+          );
+          if (!boardSnap.exists()) throw new Error("Board not found");
+          const ownerId = boardSnap.data()?.ownerId || boardSnap.data()?.userId;
+          for (const uid of assigneeIds) {
+            if (uid === ownerId) continue;
+            const membership = await transaction.get(
+              doc(db, "board_memberships", `${boardId}_${uid}`),
+            );
+            if (!membership.exists()) {
+              throw new Error(`Assignee ${uid} is not a member of this board`);
+            }
+          }
+        }
+      }
       const newData = {
         ...docSnap.data(),
         ...updates,

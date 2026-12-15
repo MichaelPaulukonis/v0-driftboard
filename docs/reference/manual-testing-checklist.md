@@ -90,6 +90,11 @@ Covered by automation: `view-status-dialog.test.tsx` and `reparent-card-dialog.t
 - [ ] A used or expired link shows "Invite unavailable"; Revoke removes a pending link; a non-owner sees no Share button
 - [ ] Editor can create, edit, and move cards; viewer can't (no controls, and writes fail)
 - [ ] Share indicator shows on shared boards
+- [ ] Card detail shows "Created by <name>"; assign yourself and the other member from the Assignees picker - initials badges appear on the card face (also with no comments) and in the other session without a refresh
+- [ ] Unassigning updates both sessions; status and list don't change
+- [ ] Viewer sees creator and assignees but the Assignees picker is disabled
+- [ ] A personal (unshared) board shows no creator line, picker, or badges
+- [ ] Legacy card with no `createdBy` still edits fine and shows no "Created by" line
 - [ ] Changes in one session appear in the other without a refresh
 - [ ] A non-member can't open the board by URL
 

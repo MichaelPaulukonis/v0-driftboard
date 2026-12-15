@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Card creator and assignees on shared boards. The card detail view shows who created the card and an Assignees picker for choosing one or more board members; assignees show as initials badges on the card (up to 3, then "+N"). Owners and editors can assign; viewers see assignees but can't change them. Being assigned doesn't change who can edit a card or the card's status. People who have left the board show as "Former member". MCP read tools (`get_board`, `get_card`, `search_cards`) include `createdBy` and `assignees`.
 - Lists and cards on a board now sync live across browser tabs, shared-board collaborators, and MCP writes without a reload. Board title, description, and your role still update on reload only.
 - MCP write tools (opt-in with `DRIFTBOARD_MCP_WRITE=1`): create, update, move, change status of, soft-delete, and comment on cards from Claude. MCP writes are marked `source: "mcp"` in card history and the activity log.
 - Invite links for shared boards: the board owner creates single-use, 7-day links for Editor or Viewer access from the Share dialog (with copy and revoke). The invitee opens `/invite/{token}`, signs in or signs up, and joins. If you already have access, the page says so up front and that the link was not used and is still valid.
@@ -64,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Firestore rules: a card's `createdBy` can no longer be changed or removed after creation, so "Created by" can't be forged; `assigneeIds` must be a list.
 - Firestore rules: board membership documents can no longer be forged (document ID must match `boardId_userId`) or re-pointed at another board; this closed a privilege-escalation path where the owner of one board could become an editor of another.
 - Firestore rules: reads of memberships, boards, cards and comments are restricted to the board owner and its members (previously any signed-in user could read them).
 - Firestore rules: viewers can no longer create lists, cards or comments; cards can only be moved between lists on the same board; comments cannot be re-pointed at another card.

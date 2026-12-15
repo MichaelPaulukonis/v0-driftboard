@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useId, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
@@ -25,6 +26,7 @@ import { MoreVertical } from "lucide-react";
 import { Textarea } from "./ui/textarea";
 import { ActivityLog } from "./activity-log";
 import { useBoardContext } from "@/contexts/board-context";
+import { resolveMember } from "@/lib/members";
 
 interface CardDetailDialogProps {
   card: Card;
@@ -43,7 +45,9 @@ export function CardDetailDialog({
 }: CardDetailDialogProps) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { can } = useBoardContext();
+  const { can, isShared, boardMembers } = useBoardContext();
+  const assigneeHeadingId = useId();
+  const assigneeValueId = useId();
 
   const [title, setTitle] = useState(card.title);
   const [description, setDescription] = useState(card.description || "");
@@ -97,6 +101,70 @@ export function CardDetailDialog({
       } finally {
         setLoading(false);
       }
+    },
+    [canEdit, card, onCardUpdated, toast, user],
+  );
+
+  // Assignees: the picker stays open for multi-select, and card.assigneeIds only
+  // refreshes once a save round-trips. So clicks update `assigneeIds` at once,
+  // and saves run one at a time, each applying its toggle to the last saved list.
+  const [assigneeIds, setAssigneeIds] = useState<string[]>(
+    card.assigneeIds ?? [],
+  );
+  const savedAssignees = useRef<string[]>(card.assigneeIds ?? []);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const pendingSaves = useRef(0);
+  const saveFailed = useRef(false);
+  const cardAssigneesKey = (card.assigneeIds ?? []).join(",");
+
+  useEffect(() => {
+    // Take updates from the realtime listener only while no saves are queued.
+    if (pendingSaves.current > 0) return;
+    savedAssignees.current = card.assigneeIds ?? [];
+    setAssigneeIds(card.assigneeIds ?? []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card.id, cardAssigneesKey]);
+
+  // Current members, plus any departed assignee so they can still be removed.
+  const assigneeOptions = [
+    ...Object.keys(boardMembers ?? {}),
+    ...assigneeIds.filter((id) => !boardMembers?.[id]),
+  ].map((id) => resolveMember(id, boardMembers));
+
+  const handleToggleAssignee = useCallback(
+    (memberId: string, checked: boolean) => {
+      if (!canEdit) return;
+      const toggle = (ids: string[]) =>
+        checked
+          ? [...ids.filter((id) => id !== memberId), memberId]
+          : ids.filter((id) => id !== memberId);
+      setAssigneeIds(toggle);
+      pendingSaves.current += 1;
+      saveQueue.current = saveQueue.current.then(async () => {
+        const next = toggle(savedAssignees.current);
+        try {
+          await cardService.updateCard(card.id, user.uid, {
+            assigneeIds: next,
+          });
+          savedAssignees.current = next;
+          onCardUpdated({ ...card, assigneeIds: next });
+        } catch (error) {
+          console.error("Error updating card assignees:", error);
+          saveFailed.current = true;
+          toast({
+            title: "Error updating assignees",
+            description: "Could not save changes. Please try again.",
+            variant: "destructive",
+          });
+        } finally {
+          pendingSaves.current -= 1;
+          // Once the queue drains after a failure, show what was actually saved.
+          if (pendingSaves.current === 0 && saveFailed.current) {
+            saveFailed.current = false;
+            setAssigneeIds(savedAssignees.current);
+          }
+        }
+      });
     },
     [canEdit, card, onCardUpdated, toast, user],
   );
@@ -204,6 +272,56 @@ export function CardDetailDialog({
           </DialogHeader>
 
           <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] space-y-6 pt-2">
+            {isShared && (
+              <div className="space-y-2">
+                {card.createdBy && (
+                  <p className="text-xs text-muted-foreground">
+                    Created by{" "}
+                    {resolveMember(card.createdBy, boardMembers).displayName}
+                  </p>
+                )}
+                <div className="flex items-center gap-3">
+                  <h3 id={assigneeHeadingId} className="text-sm font-medium">
+                    Assignees
+                  </h3>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild disabled={!canEdit}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-auto min-h-8 gap-2 py-1"
+                        aria-labelledby={`${assigneeHeadingId} ${assigneeValueId}`}
+                      >
+                        <span id={assigneeValueId} className="text-xs">
+                          {assigneeIds.length > 0
+                            ? assigneeIds
+                                .map(
+                                  (id) =>
+                                    resolveMember(id, boardMembers).displayName,
+                                )
+                                .join(", ")
+                            : "Unassigned"}
+                        </span>
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                      {assigneeOptions.map((m) => (
+                        <DropdownMenuCheckboxItem
+                          key={m.id}
+                          checked={assigneeIds.includes(m.id)}
+                          onSelect={(e) => e.preventDefault()}
+                          onCheckedChange={(checked) =>
+                            handleToggleAssignee(m.id, checked === true)
+                          }
+                        >
+                          {m.displayName}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+            )}
             <div>
               <h3 className="text-sm font-medium mb-2">Description</h3>
               {isEditingDescription && canEdit ? (

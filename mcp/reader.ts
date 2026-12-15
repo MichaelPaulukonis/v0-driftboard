@@ -13,6 +13,12 @@ export interface BoardSummary {
   updatedAt: Date;
 }
 
+export interface MemberRef {
+  id: string;
+  /** "Former member" when the user is no longer on the board. */
+  displayName: string;
+}
+
 export interface CardSummary {
   id: string;
   title: string;
@@ -20,6 +26,10 @@ export interface CardSummary {
   status: Status;
   position: number;
   updatedAt: Date;
+  /** Card creator; null on legacy cards. Omitted if members couldn't be loaded. */
+  createdBy?: MemberRef | null;
+  /** Assigned board members; empty when unassigned. Omitted if members couldn't be loaded. */
+  assignees?: MemberRef[];
 }
 
 export interface ListDetail {

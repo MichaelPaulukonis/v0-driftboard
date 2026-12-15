@@ -75,6 +75,7 @@ Registered only with `DRIFTBOARD_MCP_WRITE=1`. Viewers can't write; owners and e
 ## Known limits
 
 - **Boards with more than 30 lists fail** in `get_board` and `search_cards` - Firestore caps `in` queries at 30 values (`v0-driftboard-kle`).
+- **Cards include `createdBy` and `assignees`** as `{ id, displayName }` (`createdBy` is `null` on legacy cards). Users no longer on the board show as "Former member". Assignees are read-only here; `update_card` can't set them yet (`v0-driftboard-ptp`). Resolving names costs one member lookup per board read (`search_cards`: only boards with a match). Write tools return cards without `createdBy`/`assignees`; use `get_card` for them.
 - **`get_board` shows active cards only.** Done/archived cards are reachable by id through `get_card`, but not listed.
 - **`get_card` does one user lookup per comment** (N+1, `v0-driftboard-m7w`) - slow on busy cards.
 - **`search_cards` is a brute-force scan:** it loads every list and card on each board, then matches in memory. Fine for personal-sized data; no index, no ranking.

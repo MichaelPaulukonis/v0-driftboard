@@ -56,6 +56,10 @@ export interface Card {
   createdAt: Date;
   updatedAt: Date;
   status: Status;
+  /** UID of the card's creator. Missing on some legacy cards. */
+  createdBy?: string;
+  /** UIDs of board members responsible for the card. Missing or empty = unassigned. */
+  assigneeIds?: string[];
   /** Client-only, from Firestore snapshot metadata. Never persisted. */
   hasPendingWrites?: boolean;
 }
@@ -90,6 +94,12 @@ export interface BoardData {
   lists: (List & { cards: (Card & { comments: CommentWithUser[] })[] })[];
 }
 
+/** Current board members keyed by UID, used to resolve creator/assignee names. */
+export type BoardMembers = Record<
+  string,
+  { displayName: string; role: BoardRole }
+>;
+
 export type ColumnMap = { [listId: string]: List & { items: Card[] } };
 
 export type BoardContextValue = {
@@ -108,6 +118,10 @@ export type BoardContextValue = {
   instanceId: symbol;
   userRole?: BoardRole;
   can: (action: PermissionAction) => boolean;
+  /** True when the board has more than one member; gates attribution UI. */
+  isShared?: boolean;
+  /** Undefined until loaded, or if loading failed. */
+  boardMembers?: BoardMembers;
 };
 
 export type ActivityAction =
