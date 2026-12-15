@@ -352,9 +352,9 @@ export function ListColumn({
               Delete List
             </AlertDialogTitle>
             <AlertDialogDescription className="font-serif">
-              Are you sure you want to delete "{list.title}"? This will move the
-              list and its {list.items.length} active card(s) to the deleted
-              view.
+              Are you sure you want to delete &quot;{list.title}&quot;? This
+              will move the list and its {list.items.length} active card(s) to
+              the deleted view.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

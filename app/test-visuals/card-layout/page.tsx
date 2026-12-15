@@ -36,11 +36,11 @@ const normalCard: Card = {
   listId: "test-list-1",
   title: "Normal Card",
   description: "This is a normal card description.",
-  status: "pending",
-  order: 0,
+  status: "active",
+  position: 0,
   createdAt: new Date(),
   updatedAt: new Date(),
-  authorId: "test-user",
+  createdBy: "test-user",
 };
 
 const longUrlCard: Card = {
@@ -49,11 +49,11 @@ const longUrlCard: Card = {
   title: "Long URL Card",
   description:
     "Here is a long URL: https://www.example.com/some/really/long/path/that/might/break/the/layout/if/not/handled/correctly/and/continues/forever/with/more/parameters?foo=bar&baz=qux",
-  status: "pending",
-  order: 1,
+  status: "active",
+  position: 1,
   createdAt: new Date(),
   updatedAt: new Date(),
-  authorId: "test-user",
+  createdBy: "test-user",
 };
 
 const unbrokenTextCard: Card = {
@@ -62,11 +62,11 @@ const unbrokenTextCard: Card = {
   title: "Unbroken Text Card",
   description:
     "ThisWordIsExtremelyLongAndShouldBreakButMightNotIfWeDontHaveTheRightCSSPropertiesSetOnTheContainerOrTheTextElementItselfSoWeNeedToCheckThat.",
-  status: "pending",
-  order: 2,
+  status: "active",
+  position: 2,
   createdAt: new Date(),
   updatedAt: new Date(),
-  authorId: "test-user",
+  createdBy: "test-user",
 };
 
 const codeBlockCard: Card = {
@@ -75,11 +75,11 @@ const codeBlockCard: Card = {
   title: "Code Block Card",
   description:
     "Some code: `const veryLongVariableNameThatShouldProbablyWrapOrScroll = 'some value that is also quite long';`",
-  status: "pending",
-  order: 3,
+  status: "active",
+  position: 3,
   createdAt: new Date(),
   updatedAt: new Date(),
-  authorId: "test-user",
+  createdBy: "test-user",
 };
 
 const unbrokenTitleCard: Card = {
@@ -88,11 +88,11 @@ const unbrokenTitleCard: Card = {
   title:
     "ExtremelyLongTitleThatShouldBreakToNextLineOtherwiseItWillCauseOverflowIssuesInTheCardHeaderSection",
   description: "Description for card with long title.",
-  status: "pending",
-  order: 4,
+  status: "active",
+  position: 4,
   createdAt: new Date(),
   updatedAt: new Date(),
-  authorId: "test-user",
+  createdBy: "test-user",
 };
 
 const fileUrlCard: Card = {
@@ -101,11 +101,11 @@ const fileUrlCard: Card = {
   title: "File URL Card",
   description:
     "Check out this local file: file:///Users/michaelpaulukonis/Downloads/Aws_Services_Cheat_Sheet.pdf it is very useful.",
-  status: "pending",
-  order: 5,
+  status: "active",
+  position: 5,
   createdAt: new Date(),
   updatedAt: new Date(),
-  authorId: "test-user",
+  createdBy: "test-user",
 };
 
 export default function CardLayoutTestPage() {

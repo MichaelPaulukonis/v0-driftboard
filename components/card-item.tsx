@@ -321,9 +321,7 @@ export function CardItem({
             )}
           </div>
 
-          {(commentCount > 0 ||
-            card.status === "completed" ||
-            assigneeIds.length > 0) && (
+          {(commentCount > 0 || assigneeIds.length > 0) && (
             <div className="flex items-center gap-2 mt-2 pt-1 border-t border-gray-100">
               {commentCount > 0 && (
                 <div className="flex items-center gap-1">
@@ -332,9 +330,6 @@ export function CardItem({
                     {commentCount}
                   </span>
                 </div>
-              )}
-              {card.status === "completed" && (
-                <CheckCircle className="h-3 w-3 text-green-500" />
               )}
               <AssigneeBadges
                 assigneeIds={assigneeIds}
@@ -368,8 +363,9 @@ export function CardItem({
               Delete Card
             </AlertDialogTitle>
             <AlertDialogDescription className="font-serif">
-              Are you sure you want to delete "{card.title}"? This will move the
-              card to the deleted items view, where it can be restored later.
+              Are you sure you want to delete &quot;{card.title}&quot;? This
+              will move the card to the deleted items view, where it can be
+              restored later.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

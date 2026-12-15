@@ -43,17 +43,19 @@ vi.mock("firebase/firestore", async () => {
   return {
     collection: vi.fn((_db: any, path: string) => ({ mock: true, path })),
     getDocs: vi.fn(),
-    doc: vi.fn((db: any, collectionName: string, id?: string) => {
-      const resolvedId = id || generateId();
-      const base =
-        typeof collectionName === "string"
-          ? collectionName
-          : collectionName?.path || "subcollection";
-      return {
-        id: resolvedId,
-        path: `${base}/${resolvedId}`,
-      };
-    }),
+    doc: vi.fn(
+      (db: any, collectionName: string | { path?: string }, id?: string) => {
+        const resolvedId = id || generateId();
+        const base =
+          typeof collectionName === "string"
+            ? collectionName
+            : collectionName?.path || "subcollection";
+        return {
+          id: resolvedId,
+          path: `${base}/${resolvedId}`,
+        };
+      },
+    ),
     updateDoc: vi.fn(),
     setDoc: vi.fn(),
     Timestamp: {
