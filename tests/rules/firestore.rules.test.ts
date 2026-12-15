@@ -542,6 +542,60 @@ describe("cards_current: moves stay within a board", () => {
   });
 });
 
+describe("cards_current: attribution", () => {
+  it("an editor cannot change createdBy", async () => {
+    await assertFails(
+      updateDoc(doc(db(BOB), "cards_current/c1"), {
+        createdBy: BOB,
+        ...updateFields(BOB),
+      }),
+    );
+  });
+
+  it("a legacy card without createdBy is still updatable", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "cards_current/legacy"), {
+        status: "active",
+        listId: "l1",
+        title: "Old",
+      });
+    });
+    await assertSucceeds(
+      updateDoc(doc(db(BOB), "cards_current/legacy"), {
+        title: "Renamed",
+        ...updateFields(BOB),
+      }),
+    );
+  });
+
+  it("an editor can set assigneeIds to a list", async () => {
+    await assertSucceeds(
+      updateDoc(doc(db(BOB), "cards_current/c1"), {
+        assigneeIds: [BOB, CAROL],
+        ...updateFields(BOB),
+      }),
+    );
+  });
+
+  it("a non-list assigneeIds is rejected", async () => {
+    await assertFails(
+      updateDoc(doc(db(BOB), "cards_current/c1"), {
+        assigneeIds: BOB,
+        ...updateFields(BOB),
+      }),
+    );
+  });
+
+  it("a viewer cannot change assignees", async () => {
+    await assertFails(
+      updateDoc(doc(db(CAROL), "cards_current/c1"), {
+        assigneeIds: [CAROL],
+        ...updateFields(CAROL),
+      }),
+    );
+  });
+});
+
 describe("comments_current: create and update", () => {
   const comment = (uid: string) => ({
     cardId: "c1",

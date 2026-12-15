@@ -63,7 +63,7 @@ export function registerTools(
     {
       title: "Get board",
       description:
-        "Get one board with its active lists and their active cards, in display order. Done/archived cards are not included.",
+        'Get one board with its active lists and their active cards, in display order. Done/archived cards are not included. Each card has createdBy ({id, displayName} or null) and assignees (array of {id, displayName}; empty = unassigned). Users no longer on the board show as "Former member".',
       inputSchema: {
         boardId: z.string().min(1).describe("Board id from list_boards"),
       },
@@ -80,7 +80,7 @@ export function registerTools(
     {
       title: "Get card",
       description:
-        "Get one card (active, done, or archived) with its comments. Deleted cards are not returned.",
+        "Get one card (active, done, or archived) with its comments, creator (createdBy) and assignees. Deleted cards are not returned.",
       inputSchema: {
         cardId: z
           .string()
@@ -100,7 +100,7 @@ export function registerTools(
     {
       title: "Search cards",
       description:
-        "Find active cards whose title or description contains the text (case-insensitive), across all your boards or one board. Returns board and list context for each hit.",
+        "Find active cards whose title or description contains the text (case-insensitive), across all your boards or one board. Returns board and list context for each hit; cards include createdBy and assignees.",
       inputSchema: {
         query: z.string().min(1).describe("Text to look for"),
         boardId: z

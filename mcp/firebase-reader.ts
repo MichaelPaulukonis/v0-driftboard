@@ -4,7 +4,8 @@ import {
   cardService,
   commentService,
 } from "@/lib/firebase-service";
-import type { Board, Card } from "@/lib/types";
+import type { Board, BoardMembers, BoardRole, Card } from "@/lib/types";
+import { resolveMember } from "@/lib/members";
 import type {
   BoardDetail,
   BoardSummary,
@@ -12,12 +13,16 @@ import type {
   CardHit,
   CardSummary,
   DriftboardReader,
+  MemberRef,
   SearchOptions,
 } from "./reader";
 import { findVisibleList } from "./visibility";
 
 export interface ReaderServices {
-  boardService: Pick<typeof boardService, "getUserBoards">;
+  boardService: Pick<
+    typeof boardService,
+    "getUserBoards" | "getBoardSharingData"
+  >;
   listService: Pick<typeof listService, "getBoardLists">;
   cardService: Pick<typeof cardService, "getBoardCards" | "getCard">;
   commentService: Pick<typeof commentService, "getCardComments">;
@@ -48,8 +53,12 @@ function toBoardSummary(board: Board): BoardSummary {
   };
 }
 
-export function toCardSummary(card: Card): CardSummary {
-  return {
+/**
+ * Card output for tools. With `members`, adds createdBy/assignees resolved to
+ * display names; without (unknown members), those fields are omitted.
+ */
+export function toCardSummary(card: Card, members?: BoardMembers): CardSummary {
+  const summary: CardSummary = {
     id: card.id,
     title: card.title,
     description: card.description || undefined,
@@ -57,6 +66,15 @@ export function toCardSummary(card: Card): CardSummary {
     position: card.position,
     updatedAt: card.updatedAt,
   };
+  if (members) {
+    const ref = (uid: string): MemberRef => {
+      const { id, displayName } = resolveMember(uid, members);
+      return { id, displayName };
+    };
+    summary.createdBy = card.createdBy ? ref(card.createdBy) : null;
+    summary.assignees = (card.assigneeIds ?? []).map(ref);
+  }
+  return summary;
 }
 
 function isPermissionDenied(error: unknown): boolean {
@@ -77,8 +95,28 @@ export function createFirebaseReader(
     return boards.map(toBoardSummary);
   };
 
+  // Undefined on failure: cards are returned without attribution.
+  const loadMembers = async (
+    boardId: string,
+  ): Promise<BoardMembers | undefined> => {
+    try {
+      const { members } =
+        await services.boardService.getBoardSharingData(boardId);
+      return Object.fromEntries(
+        members.map((m) => [
+          m.userId,
+          { displayName: m.displayName, role: m.role as BoardRole },
+        ]),
+      );
+    } catch (error) {
+      console.error("[driftboard-mcp] loading board members failed", error);
+      return undefined;
+    }
+  };
+
   const loadBoardDetail = async (board: Board): Promise<BoardDetail> => {
     const lists = await services.listService.getBoardLists(board.id);
+    const members = await loadMembers(board.id);
     const cards = await services.cardService.getBoardCards(
       lists.map((l) => l.id),
     );
@@ -94,7 +132,7 @@ export function createFirebaseReader(
           cards: cards
             .filter((c) => c.listId === list.id)
             .sort((a, b) => a.position - b.position)
-            .map(toCardSummary),
+            .map((c) => toCardSummary(c, members)),
         })),
     };
   };
@@ -110,12 +148,14 @@ export function createFirebaseReader(
     try {
       const card = await services.cardService.getCard(cardId);
       if (!card || !VISIBLE_CARD_STATUSES.includes(card.status)) return null;
-      if (!(await findVisibleList(services, userId, card.listId))) return null;
+      const location = await findVisibleList(services, userId, card.listId);
+      if (!location) return null;
 
       const comments = await services.commentService.getCardComments(cardId);
+      const members = await loadMembers(location.board.id);
       return {
         card: {
-          ...toCardSummary(card),
+          ...toCardSummary(card, members),
           listId: card.listId,
           createdAt: card.createdAt,
         },

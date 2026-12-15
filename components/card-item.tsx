@@ -52,6 +52,7 @@ import invariant from "tiny-invariant";
 import { useBoardContext } from "@/contexts/board-context";
 import { useColumnContext } from "@/contexts/column-context";
 import { CardPlaceholder } from "./card-placeholder";
+import { AssigneeBadges } from "./assignee-badges";
 
 interface CardItemProps {
   card: Card;
@@ -73,7 +74,8 @@ export function CardItem({
 }: CardItemProps) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { instanceId, can } = useBoardContext();
+  const { instanceId, can, isShared, boardMembers } = useBoardContext();
+  const assigneeIds = isShared ? (card.assigneeIds ?? []) : [];
   const { listId } = useColumnContext();
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -319,7 +321,9 @@ export function CardItem({
             )}
           </div>
 
-          {(commentCount > 0 || card.status === "completed") && (
+          {(commentCount > 0 ||
+            card.status === "completed" ||
+            assigneeIds.length > 0) && (
             <div className="flex items-center gap-2 mt-2 pt-1 border-t border-gray-100">
               {commentCount > 0 && (
                 <div className="flex items-center gap-1">
@@ -332,6 +336,11 @@ export function CardItem({
               {card.status === "completed" && (
                 <CheckCircle className="h-3 w-3 text-green-500" />
               )}
+              <AssigneeBadges
+                assigneeIds={assigneeIds}
+                boardMembers={boardMembers}
+                className="ml-auto"
+              />
             </div>
           )}
         </CardContent>

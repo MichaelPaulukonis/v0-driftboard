@@ -55,6 +55,7 @@ function makeServices(
     cards: Card[];
     getCard: ReaderServices["cardService"]["getCard"];
     comments: CommentWithUser[];
+    members: { userId: string; displayName: string; role: string }[];
   }> = {},
 ) {
   const boards = overrides.boards ?? [board("b1", "Work")];
@@ -70,7 +71,17 @@ function makeServices(
     card("c3", "l2", 0, { title: "Ship it" }),
   ];
   const services = {
-    boardService: { getUserBoards: vi.fn(async () => boards) },
+    boardService: {
+      getUserBoards: vi.fn(async () => boards),
+      getBoardSharingData: vi.fn(async () => {
+        const members = (
+          overrides.members ?? [
+            { userId: "owner", displayName: "Olive Owner", role: "owner" },
+          ]
+        ).map((m) => ({ ...m, photoURL: null }));
+        return { isShared: members.length > 1, members };
+      }),
+    },
     listService: {
       getBoardLists: vi.fn(async (boardId: string) => lists[boardId] ?? []),
     },
@@ -287,5 +298,62 @@ describe("createFirebaseReader", () => {
       expect(await reader.searchCards("   ")).toEqual([]);
       expect(services.boardService.getUserBoards).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("attribution", () => {
+  const members = [
+    { userId: "owner", displayName: "Olive Owner", role: "owner" },
+    { userId: "bob", displayName: "Bob Jones", role: "editor" },
+  ];
+  const attributed = [
+    card("c1", "l1", 0, { createdBy: "owner", assigneeIds: ["bob", "gone"] }),
+    card("c2", "l1", 1),
+  ];
+  const services = () =>
+    makeServices({
+      lists: { b1: [list("l1", "b1", 0)] },
+      cards: attributed,
+      members,
+    });
+
+  it("get_board includes createdBy and assignees", async () => {
+    const detail = await createFirebaseReader("u1", services()).getBoard("b1");
+    const [c1, c2] = detail!.lists[0].cards;
+    expect(c1.createdBy).toEqual({ id: "owner", displayName: "Olive Owner" });
+    expect(c1.assignees).toEqual([
+      { id: "bob", displayName: "Bob Jones" },
+      { id: "gone", displayName: "Former member" },
+    ]);
+    expect(c2.createdBy).toBeNull();
+    expect(c2.assignees).toEqual([]);
+  });
+
+  it("get_card includes createdBy and assignees", async () => {
+    const detail = await createFirebaseReader("u1", services()).getCard("c1");
+    expect(detail?.card.createdBy).toEqual({
+      id: "owner",
+      displayName: "Olive Owner",
+    });
+    expect(detail?.card.assignees).toHaveLength(2);
+  });
+
+  it("search_cards includes assignees", async () => {
+    const hits = await createFirebaseReader("u1", services()).searchCards(
+      "Card c1",
+    );
+    expect(hits[0].card.assignees?.[0]).toEqual({
+      id: "bob",
+      displayName: "Bob Jones",
+    });
+  });
+
+  it("omits attribution if member lookup fails", async () => {
+    const s = services();
+    s.boardService.getBoardSharingData.mockRejectedValueOnce(new Error("x"));
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    const detail = await createFirebaseReader("u1", s).getBoard("b1");
+    expect(detail!.lists[0].cards[0]).not.toHaveProperty("createdBy");
+    expect(detail!.lists[0].cards[0]).not.toHaveProperty("assignees");
   });
 });
