@@ -135,50 +135,60 @@ export function ActivityLog({ boardId, cardId }: ActivityLogProps) {
     }
   };
 
-  if (loading && activities.length === 0) return <LoadingSpinner size="sm" />;
+  const showSpinner = loading && activities.length === 0;
 
   return (
-    <div className="space-y-4">
-      <h3 className="text-sm font-semibold flex items-center gap-2">
-        <Info className="h-4 w-4 text-primary" />
-        Activity
-      </h3>
-      {activities.length === 0 ? (
-        <p className="text-sm text-muted-foreground font-serif italic">
-          No activity yet.
-        </p>
+    <div className="space-y-4" aria-busy={showSpinner}>
+      {showSpinner ? (
+        <LoadingSpinner size="sm" />
       ) : (
-        <ul className="space-y-4">
-          {activities.map((activity) => {
-            const user = resolvedUsers[activity.userId];
-            const userName =
-              user?.displayName || user?.email || activity.userId;
+        <>
+          <h3 className="text-sm font-semibold flex items-center gap-2">
+            <Info className="h-4 w-4 text-primary" />
+            Activity
+          </h3>
+          {activities.length === 0 ? (
+            <p className="text-sm text-muted-foreground font-serif italic">
+              No activity yet.
+            </p>
+          ) : (
+            <ul className="space-y-4">
+              {activities.map((activity) => {
+                const user = resolvedUsers[activity.userId];
+                const userName =
+                  user?.displayName || user?.email || activity.userId;
 
-            return (
-              <li key={activity.id} className="flex gap-3">
-                <div className="mt-0.5 h-6 w-6 rounded-full bg-muted border border-border flex items-center justify-center shrink-0">
-                  {getActivityIcon(activity.action)}
-                </div>
-                <div className="flex-1 min-w-0 text-sm">
-                  <p className="text-foreground leading-snug">
-                    <span className="font-semibold">{userName}</span>{" "}
-                    <span className="text-muted-foreground font-serif">
-                      {formatActivityText(activity)}
-                    </span>
-                  </p>
-                  <p className="text-[10px] text-muted-foreground font-serif mt-0.5 uppercase tracking-wider">
-                    {activity.createdAt
-                      ? formatDistanceToNow(activity.createdAt, {
-                          addSuffix: true,
-                        })
-                      : "just now"}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                return (
+                  <li key={activity.id} className="flex gap-3">
+                    <div className="mt-0.5 h-6 w-6 rounded-full bg-muted border border-border flex items-center justify-center shrink-0">
+                      {getActivityIcon(activity.action)}
+                    </div>
+                    <div className="flex-1 min-w-0 text-sm">
+                      <p className="text-foreground leading-snug">
+                        <span className="font-semibold">{userName}</span>{" "}
+                        <span className="text-muted-foreground font-serif">
+                          {formatActivityText(activity)}
+                        </span>
+                      </p>
+                      <p className="text-[10px] text-muted-foreground font-serif mt-0.5 uppercase tracking-wider">
+                        {activity.createdAt
+                          ? formatDistanceToNow(activity.createdAt, {
+                              addSuffix: true,
+                            })
+                          : "just now"}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
+      {/* Persistent polite live region (last child so space-y-* spacing is unchanged). */}
+      <span role="status" className="sr-only">
+        {showSpinner ? "Loading activity..." : ""}
+      </span>
     </div>
   );
 }
