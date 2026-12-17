@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Weekly local backup of prod (Firestore + Auth) via scripts/backup-local.sh.
+  Template: __REPO__ is replaced with the repo's absolute path at install time.
+
+  Install (from the repo root):
+    sed "s|__REPO__|$PWD|g" scripts/launchd/com.driftboard.backup.plist > ~/Library/LaunchAgents/com.driftboard.backup.plist
+    plutil -lint ~/Library/LaunchAgents/com.driftboard.backup.plist
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.driftboard.backup.plist
+
+  Run now / check status:
+    launchctl kickstart -p gui/$(id -u)/com.driftboard.backup
+    launchctl print gui/$(id -u)/com.driftboard.backup | grep -E 'state|last exit'
+
+  Uninstall:
+    launchctl bootout gui/$(id -u)/com.driftboard.backup
+    rm ~/Library/LaunchAgents/com.driftboard.backup.plist
+
+  Schedule: Sundays 10:00 local. If the Mac is asleep then, launchd runs it on wake
+  (missed runs coalesce into one); if it is powered off, that week is skipped.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.driftboard.backup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__REPO__/scripts/backup-local.sh</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__REPO__</string>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key>
+    <integer>0</integer>
+    <key>Hour</key>
+    <integer>10</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <!-- The script logs to exports/backup-local.log itself; this catches anything before that starts. -->
+  <key>StandardOutPath</key>
+  <string>__REPO__/exports/launchd.backup.log</string>
+  <key>StandardErrorPath</key>
+  <string>__REPO__/exports/launchd.backup.log</string>
+</dict>
+</plist>

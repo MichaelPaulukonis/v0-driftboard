@@ -1,3 +1,5 @@
+> Superseded for day-to-day use by [backup-restore.md](./backup-restore.md) (managed weekly backups + local JSON backups). The `gcloud` export below still works for a one-off GCS export.
+
 # Command-Line Firestore Backups (Exports)
 
 This document outlines how to perform database backups (exports) from the command line using the Google Cloud SDK (`gcloud`). This is the recommended approach for creating scriptable, repeatable backups.
