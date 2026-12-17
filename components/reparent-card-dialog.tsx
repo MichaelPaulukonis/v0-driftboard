@@ -11,6 +11,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -50,9 +51,10 @@ export function ReparentCardDialog({
             to restore it to.
           </DialogDescription>
         </DialogHeader>
-        <div className="py-4">
+        <div className="space-y-2 py-4">
+          <Label htmlFor="reparent-target-list">Destination list</Label>
           <Select onValueChange={setSelectedListId}>
-            <SelectTrigger>
+            <SelectTrigger id="reparent-target-list">
               <SelectValue placeholder="Select a list..." />
             </SelectTrigger>
             <SelectContent>
