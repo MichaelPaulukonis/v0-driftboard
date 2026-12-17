@@ -74,6 +74,11 @@ export function CardDetailDialog({
   }, []);
 
   const actionsButtonRef = useRef<HTMLButtonElement>(null);
+  const activityRegionRef = useRef<HTMLDivElement>(null);
+  // Set when "Show activity" is chosen from the menu, so the menu's close
+  // moves focus into the new region (screen readers announce it) instead of
+  // back to the trigger. Not set on the localStorage restore at mount.
+  const focusActivityOnMenuClose = useRef(false);
 
   const toggleHistory = () => {
     const next = !showHistory;
@@ -274,8 +279,21 @@ export function CardDetailDialog({
                   <MoreVertical className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={toggleHistory}>
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={(e) => {
+                  if (!focusActivityOnMenuClose.current) return;
+                  focusActivityOnMenuClose.current = false;
+                  e.preventDefault();
+                  activityRegionRef.current?.focus();
+                }}
+              >
+                <DropdownMenuItem
+                  onClick={() => {
+                    focusActivityOnMenuClose.current = !showHistory;
+                    toggleHistory();
+                  }}
+                >
                   {showHistory ? "Hide activity" : "Show activity"}
                 </DropdownMenuItem>
                 {canUpdateCard && (
@@ -411,9 +429,11 @@ export function CardDetailDialog({
                 Toggled from the kebab menu. No inner scroll: the dialog body scrolls. */}
             {showHistory && (
               <div
+                ref={activityRegionRef}
+                tabIndex={-1}
                 aria-label="Card activity"
                 role="region"
-                className="relative border-t pt-6 space-y-6"
+                className="relative border-t pt-6 space-y-6 focus:outline-none"
               >
                 <Button
                   variant="ghost"

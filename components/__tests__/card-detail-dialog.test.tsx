@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CardDetailDialog } from "../card-detail-dialog";
 import { AuthProvider } from "@/contexts/auth-context";
@@ -102,6 +102,26 @@ describe("CardDetailDialog", () => {
 
       await user.click(await openMenu(user, "Hide activity"));
       expect(screen.queryByTestId("mock-activity-log")).not.toBeInTheDocument();
+    });
+
+    it("moves focus into the region when shown from the menu", async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      await user.click(await openMenu(user));
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole("region", { name: "Card activity" }),
+        ).toHaveFocus(),
+      );
+    });
+
+    it("does not steal focus when restoring the panel from localStorage", () => {
+      localStorage.setItem("driftboard:card-show-activity", "true");
+      renderComponent();
+      const panel = screen.getByRole("region", { name: "Card activity" });
+      expect(panel).not.toHaveFocus();
+      expect(panel).not.toContainElement(document.activeElement as HTMLElement);
     });
 
     it("panel close button hides it and returns focus to the actions menu", async () => {
