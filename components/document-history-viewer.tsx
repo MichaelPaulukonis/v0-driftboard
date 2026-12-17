@@ -1,4 +1,4 @@
-"use client"
+"use client";
 
 import { useState, useEffect } from "react";
 import { getHistoryForDocument } from "@/lib/firebase-service";
@@ -9,7 +9,10 @@ interface DocumentHistoryViewerProps {
   documentId: string;
 }
 
-export function DocumentHistoryViewer({ collectionName, documentId }: DocumentHistoryViewerProps) {
+export function DocumentHistoryViewer({
+  collectionName,
+  documentId,
+}: DocumentHistoryViewerProps) {
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +22,10 @@ export function DocumentHistoryViewer({ collectionName, documentId }: DocumentHi
       setLoading(true);
       setError(null);
       try {
-        const historyRecords = await getHistoryForDocument(collectionName, documentId);
+        const historyRecords = await getHistoryForDocument(
+          collectionName,
+          documentId,
+        );
         setHistory(historyRecords);
       } catch (err) {
         setError("Failed to load document history.");
@@ -48,20 +54,28 @@ export function DocumentHistoryViewer({ collectionName, documentId }: DocumentHi
     <div className="mt-4 space-y-4">
       <h3 className="text-lg font-semibold font-sans">Document History</h3>
       {history.length === 0 ? (
-        <p className="text-muted-foreground font-serif">No history found for this document.</p>
+        <p className="text-muted-foreground font-serif">
+          No history found for this document.
+        </p>
       ) : (
-        <div className="space-y-3 max-h-96 overflow-y-auto p-1">
+        <div className="space-y-3 p-1">
           {history.map((record) => (
             <div key={record.id} className="p-3 border rounded-lg bg-muted/50">
               <div className="flex justify-between items-center">
-                <span className="font-bold text-sm uppercase">{record.changeType}</span>
+                <span className="font-bold text-sm uppercase">
+                  {record.changeType}
+                </span>
                 <span className="text-xs text-muted-foreground">
-                  {record.createdAt?.toDate().toLocaleString() || 'No date'}
+                  {record.createdAt?.toDate().toLocaleString() || "No date"}
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground">By: {record.createdBy}</p>
+              <p className="text-xs text-muted-foreground">
+                By: {record.createdBy}
+              </p>
               <details className="mt-2">
-                <summary className="text-xs cursor-pointer">View Snapshot</summary>
+                <summary className="text-xs cursor-pointer">
+                  View Snapshot
+                </summary>
                 <pre className="mt-1 p-2 bg-background rounded-md text-xs overflow-x-auto">
                   {JSON.stringify(record.snapshot, null, 2)}
                 </pre>

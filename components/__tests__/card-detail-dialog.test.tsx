@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { CardDetailDialog } from "../card-detail-dialog";
 import { AuthProvider } from "@/contexts/auth-context";
 import { Toaster } from "@/components/ui/toaster";
@@ -10,6 +11,12 @@ import { getAuth, onAuthStateChanged } from "firebase/auth";
 // Mock ActivityLog
 vi.mock("../activity-log", () => ({
   ActivityLog: () => <div data-testid="mock-activity-log">Activity Log</div>,
+}));
+
+vi.mock("../document-history-viewer", () => ({
+  DocumentHistoryViewer: () => (
+    <div data-testid="mock-history-viewer">History Viewer</div>
+  ),
 }));
 
 // Mock the firebase service
@@ -62,6 +69,68 @@ describe("CardDetailDialog", () => {
     vi.clearAllMocks();
     // Default to logged-out state
     (onAuthStateChanged as any).setMockUser(null);
+    localStorage.clear();
+  });
+
+  describe("activity & history panel", () => {
+    const openMenu = async (
+      user: ReturnType<typeof userEvent.setup>,
+      label = "Show activity",
+    ) => {
+      await user.click(screen.getByRole("button", { name: "Card actions" }));
+      return screen.findByRole("menuitem", { name: label });
+    };
+
+    it("is hidden by default and does not mount ActivityLog", async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      expect(screen.queryByTestId("mock-activity-log")).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("mock-history-viewer"),
+      ).not.toBeInTheDocument();
+      expect(await openMenu(user)).toBeInTheDocument();
+    });
+
+    it("menu item shows both ActivityLog and history viewer, then hides them", async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      await user.click(await openMenu(user));
+
+      const panel = screen.getByRole("region", { name: "Card activity" });
+      expect(panel).toContainElement(screen.getByTestId("mock-activity-log"));
+      expect(panel).toContainElement(screen.getByTestId("mock-history-viewer"));
+
+      await user.click(await openMenu(user, "Hide activity"));
+      expect(screen.queryByTestId("mock-activity-log")).not.toBeInTheDocument();
+    });
+
+    it("panel close button hides it and returns focus to the actions menu", async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      await user.click(await openMenu(user));
+
+      await user.click(screen.getByRole("button", { name: "Hide activity" }));
+      expect(screen.queryByTestId("mock-activity-log")).not.toBeInTheDocument();
+      expect(localStorage.getItem("driftboard:card-show-activity")).toBe(
+        "false",
+      );
+      expect(
+        screen.getByRole("button", { name: "Card actions" }),
+      ).toHaveFocus();
+    });
+
+    it("persists the choice in localStorage and restores it", async () => {
+      const user = userEvent.setup();
+      const { unmount } = renderComponent();
+      await user.click(await openMenu(user));
+      expect(localStorage.getItem("driftboard:card-show-activity")).toBe(
+        "true",
+      );
+      unmount();
+
+      renderComponent();
+      expect(screen.getByTestId("mock-activity-log")).toBeInTheDocument();
+    });
   });
 
   it("renders card title and description", () => {

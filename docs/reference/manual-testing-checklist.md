@@ -83,6 +83,9 @@ Covered by automation: `view-status-dialog.test.tsx` and `reparent-card-dialog.t
 ### History
 
 - [ ] Edit a card several times; the history viewer shows each change with its timestamp and user
+- [ ] Card dialog hides activity and history by default; kebab menu "Show activity" reveals both (single scrollbar), and the choice sticks when you open another card or reload
+
+Covered by automation: `card-detail-dialog.test.tsx` covers hidden-by-default, the toggle, and localStorage persistence against mocks.
 
 ### Shared boards (`ENABLE_SHARED_BOARDS` on; needs two accounts)
 

@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Card activity and history are hidden by default in the card detail dialog. Open them from the card's kebab menu ("Show activity"); close them from the menu or the panel's X. The choice is remembered across cards and reloads. The history list no longer has its own scrollbar.
 - Dragging a card now records the move in the card's history and the board activity log, and keeps card positions contiguous in both lists.
 - New cards created without a position, and cards restored from Done/Archived/Deleted, go to the bottom of their list.
 - Reclaimed internal card whitespace in `CardItem` and `BoardCard` by implementing absolute hover overlays for control elements (drag grip and kebab menu) with theme-aware gradients.

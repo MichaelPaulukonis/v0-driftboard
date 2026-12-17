@@ -22,11 +22,13 @@ import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "./ui/use-toast";
 import { cardService } from "@/lib/firebase-service";
 import { ConfirmationDialog } from "./ui/confirmation-dialog";
-import { MoreVertical } from "lucide-react";
+import { MoreVertical, X } from "lucide-react";
 import { Textarea } from "./ui/textarea";
 import { ActivityLog } from "./activity-log";
 import { useBoardContext } from "@/contexts/board-context";
 import { resolveMember } from "@/lib/members";
+
+const SHOW_ACTIVITY_KEY = "driftboard:card-show-activity";
 
 interface CardDetailDialogProps {
   card: Card;
@@ -60,6 +62,28 @@ export function CardDetailDialog({
   const canUpdateCard = can("updateCard");
   const canDeleteCard = can("deleteCard");
   const canEdit = !!user && canUpdateCard;
+
+  // Restore the user's last activity-panel choice. Read in an effect (not
+  // during render) so SSR and the first client render agree.
+  useEffect(() => {
+    try {
+      setShowHistory(localStorage.getItem(SHOW_ACTIVITY_KEY) === "true");
+    } catch {
+      // localStorage unavailable (privacy mode, etc.) - keep default hidden
+    }
+  }, []);
+
+  const actionsButtonRef = useRef<HTMLButtonElement>(null);
+
+  const toggleHistory = () => {
+    const next = !showHistory;
+    setShowHistory(next);
+    try {
+      localStorage.setItem(SHOW_ACTIVITY_KEY, String(next));
+    } catch {
+      // ignore - preference just won't persist
+    }
+  };
 
   useEffect(() => {
     if (open) {
@@ -238,37 +262,44 @@ export function CardDetailDialog({
                 </DialogTitle>
               )}
             </div>
-            {(canUpdateCard || canDeleteCard) && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="shrink-0">
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {canUpdateCard && (
-                    <>
-                      <DropdownMenuItem onClick={handleToggleDone}>
-                        {card.status === "done"
-                          ? "Mark as Active"
-                          : "Mark as Done"}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={handleArchive}>
-                        Archive
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {canDeleteCard && (
-                    <DropdownMenuItem
-                      onClick={() => setShowDeleteConfirm(true)}
-                      className="text-destructive"
-                    >
-                      Delete
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0"
+                  ref={actionsButtonRef}
+                  aria-label="Card actions"
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={toggleHistory}>
+                  {showHistory ? "Hide activity" : "Show activity"}
+                </DropdownMenuItem>
+                {canUpdateCard && (
+                  <>
+                    <DropdownMenuItem onClick={handleToggleDone}>
+                      {card.status === "done"
+                        ? "Mark as Active"
+                        : "Mark as Done"}
                     </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+                    <DropdownMenuItem onClick={handleArchive}>
+                      Archive
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {canDeleteCard && (
+                  <DropdownMenuItem
+                    onClick={() => setShowDeleteConfirm(true)}
+                    className="text-destructive"
+                  >
+                    Delete
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </DialogHeader>
 
           <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] space-y-6 pt-2">
@@ -376,27 +407,34 @@ export function CardDetailDialog({
               )}
             </div>
 
-            <div className="border-t pt-6">
-              <div className="flex justify-end mb-4">
+            {/* Conditional render (not CSS hide) so neither view fetches while closed.
+                Toggled from the kebab menu. No inner scroll: the dialog body scrolls. */}
+            {showHistory && (
+              <div
+                aria-label="Card activity"
+                role="region"
+                className="relative border-t pt-6 space-y-6"
+              >
                 <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowHistory(!showHistory)}
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-0 top-5 h-7 w-7"
+                  aria-label="Hide activity"
+                  onClick={() => {
+                    toggleHistory();
+                    // The button unmounts with the panel; keep focus in the dialog.
+                    actionsButtonRef.current?.focus();
+                  }}
                 >
-                  {showHistory ? "Hide History" : "Show History"}
+                  <X className="h-4 w-4" />
                 </Button>
-              </div>
-              {showHistory && (
+                <ActivityLog boardId={boardId} cardId={card.id} />
                 <DocumentHistoryViewer
                   collectionName="cards_current"
                   documentId={card.id}
                 />
-              )}
-            </div>
-
-            <div className="border-t pt-6">
-              <ActivityLog boardId={boardId} cardId={card.id} />
-            </div>
+              </div>
+            )}
 
             <div className="border-t pt-6">
               <CommentsSection cardId={card.id} />
