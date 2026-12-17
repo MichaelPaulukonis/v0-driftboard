@@ -12,6 +12,13 @@ import {
 let seeded: SeedScenario;
 
 beforeAll(async () => {
+  // Exact-count assertions below: wipe whatever earlier test files seeded into the shared
+  // emulator project (vitest file order is not fixed).
+  const res = await fetch(
+    `http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/demo-driftboard/databases/(default)/documents`,
+    { method: "DELETE" },
+  );
+  expect(res.ok).toBe(true);
   seeded = await seedMultiUserScenario();
 });
 

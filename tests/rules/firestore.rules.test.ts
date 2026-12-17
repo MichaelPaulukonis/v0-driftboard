@@ -838,6 +838,76 @@ describe("history create is tied to an authorized parent write", () => {
   }
 });
 
+// History snapshots carry full parent contents, so history reads mirror the parent's read rule.
+describe("history read mirrors parent read", () => {
+  const parents = [
+    "boards_current/b1",
+    "lists_current/l1",
+    "cards_current/c1",
+    "comments_current/m1",
+  ];
+  // Same shape as getHistoryForDocument (DocumentHistoryViewer).
+  const listHistory = (uid: string, parent: string) =>
+    getDocs(
+      query(
+        collection(db(uid), `${parent}/history`),
+        orderBy("createdAt", "desc"),
+      ),
+    );
+
+  for (const parent of parents) {
+    it(`${parent}: owner, editor and viewer can get and list history`, async () => {
+      for (const uid of [ALICE, BOB, CAROL]) {
+        await assertSucceeds(getDoc(doc(db(uid), `${parent}/history/h1`)));
+        await assertSucceeds(listHistory(uid, parent));
+      }
+    });
+
+    it(`${parent}: non-member cannot get or list history`, async () => {
+      for (const uid of [DAVE, MALLORY]) {
+        await assertFails(getDoc(doc(db(uid), `${parent}/history/h1`)));
+        await assertFails(listHistory(uid, parent));
+      }
+    });
+  }
+
+  it("legacy owner (no membership doc) can read board history; stranger cannot", async () => {
+    await assertSucceeds(listHistory(ALICE, "boards_current/bL"));
+    await assertFails(listHistory(DAVE, "boards_current/bL"));
+  });
+
+  it("non-active parents: members still read history, strangers still denied", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const admin = ctx.firestore();
+      await updateDoc(doc(admin, "cards_current/c1"), { status: "deleted" });
+      await updateDoc(doc(admin, "lists_current/l1"), { status: "archived" });
+    });
+    for (const parent of ["cards_current/c1", "lists_current/l1"]) {
+      await assertSucceeds(listHistory(CAROL, parent));
+      await assertFails(listHistory(DAVE, parent));
+    }
+  });
+
+  it("history of a missing parent is denied", async () => {
+    await assertFails(listHistory(ALICE, "cards_current/nope"));
+  });
+
+  it("comment author keeps history access to their own comment, like the parent rule", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "comments_current/mD"), {
+        status: "active",
+        cardId: "c1",
+        userId: DAVE,
+        createdBy: DAVE,
+        text: "left the board",
+      });
+    });
+    await assertSucceeds(getDoc(doc(db(DAVE), "comments_current/mD")));
+    await assertSucceeds(listHistory(DAVE, "comments_current/mD"));
+    await assertFails(listHistory(DAVE, "comments_current/m1"));
+  });
+});
+
 describe("activities create", () => {
   const activity = (uid: string, boardId: string, action = "CREATE_LIST") => ({
     boardId,

@@ -94,6 +94,37 @@ service cloud.firestore {
         && getAfter(parentPath).data.updatedBy == request.auth.uid;
     }
 
+    // History snapshots hold full parent contents, so reading history mirrors the parent's own
+    // read rule. Each check get()s the parent by path (no dependence on the history doc), so
+    // subcollection list queries are provable. Keep these in step with the parent read rules.
+    function canReadBoardHistory(boardId) {
+      let board = get(/databases/$(database)/documents/boards_current/$(boardId)).data;
+      return board.userId == request.auth.uid
+        || board.ownerId == request.auth.uid
+        || isBoardMember(boardId);
+    }
+
+    function canReadListHistory(listId) {
+      let list = get(/databases/$(database)/documents/lists_current/$(listId)).data;
+      return isOwner(list.createdBy)
+        || isBoardMember(list.boardId)
+        || isBoardOwner(list.boardId);
+    }
+
+    function canReadCardHistory(cardId) {
+      let card = get(/databases/$(database)/documents/cards_current/$(cardId)).data;
+      return isOwner(card.createdBy)
+        || isBoardMember(getBoardIdFromList(card.listId))
+        || isBoardOwner(getBoardIdFromList(card.listId));
+    }
+
+    function canReadCommentHistory(commentId) {
+      let comment = get(/databases/$(database)/documents/comments_current/$(commentId)).data;
+      return isOwner(comment.userId)
+        || isBoardMember(getBoardIdFromCard(comment.cardId))
+        || isBoardOwner(getBoardIdFromCard(comment.cardId));
+    }
+
     // assigneeIds, when present, must be a list (of UIDs).
     function hasValidAssignees() {
       return !('assigneeIds' in request.resource.data)
@@ -205,7 +236,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /history/{historyId} {
-        allow read: if isAuthenticated();
+        allow read: if isAuthenticated() && canReadBoardHistory(boardId);
         allow create: if isAuthenticated()
           && isHistoryForParentWrite(/databases/$(database)/documents/boards_current/$(boardId));
         allow update, delete: if false;
@@ -225,7 +256,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /history/{historyId} {
-        allow read: if isAuthenticated();
+        allow read: if isAuthenticated() && canReadListHistory(listId);
         allow create: if isAuthenticated()
           && isHistoryForParentWrite(/databases/$(database)/documents/lists_current/$(listId));
         allow update, delete: if false;
@@ -255,7 +286,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /history/{historyId} {
-        allow read: if isAuthenticated();
+        allow read: if isAuthenticated() && canReadCardHistory(cardId);
         allow create: if isAuthenticated()
           && isHistoryForParentWrite(/databases/$(database)/documents/cards_current/$(cardId));
         allow update, delete: if false;
@@ -276,7 +307,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /history/{historyId} {
-        allow read: if isAuthenticated();
+        allow read: if isAuthenticated() && canReadCommentHistory(commentId);
         allow create: if isAuthenticated()
           && isHistoryForParentWrite(/databases/$(database)/documents/comments_current/$(commentId));
         allow update, delete: if false;
