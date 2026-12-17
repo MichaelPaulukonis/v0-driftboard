@@ -717,6 +717,173 @@ describe("history subcollections are immutable", () => {
   }
 });
 
+describe("history create is tied to an authorized parent write", () => {
+  const parents = [
+    "boards_current/b1",
+    "lists_current/l1",
+    "cards_current/c1",
+  ] as const;
+
+  const entry = (uid: string) => ({
+    changeType: "update",
+    createdAt: serverTimestamp(),
+    createdBy: uid,
+    snapshot: {},
+  });
+
+  // Mirrors the service: parent update + history entry in one commit.
+  const updateWithHistory = (uid: string, parent: string, by = uid) => {
+    const fs = db(uid);
+    const batch = writeBatch(fs);
+    batch.update(doc(fs, parent), updateFields(uid));
+    batch.set(doc(collection(fs, `${parent}/history`)), entry(by));
+    return batch.commit();
+  };
+
+  for (const parent of [...parents, "comments_current/m1"]) {
+    it(`${parent}: standalone history create denied, even for the owner`, async () => {
+      await assertFails(
+        setDoc(doc(db(ALICE), `${parent}/history/x`), entry(ALICE)),
+      );
+    });
+
+    it(`${parent}: stranger cannot append history`, async () => {
+      await assertFails(
+        setDoc(doc(db(DAVE), `${parent}/history/x`), entry(DAVE)),
+      );
+      await assertFails(updateWithHistory(DAVE, parent));
+    });
+
+    it(`${parent}: viewer cannot append history`, async () => {
+      await assertFails(updateWithHistory(CAROL, parent));
+    });
+
+    it(`${parent}: owner can append history alongside a parent write`, async () => {
+      await assertSucceeds(updateWithHistory(ALICE, parent));
+    });
+
+    it(`${parent}: forged createdBy rejected`, async () => {
+      await assertFails(updateWithHistory(ALICE, parent, BOB));
+    });
+  }
+
+  for (const parent of parents) {
+    it(`${parent}: editor can append history alongside a parent write`, async () => {
+      await assertSucceeds(updateWithHistory(BOB, parent));
+    });
+  }
+
+  it("comments: editor who is not the author cannot (comment edits are author-only)", async () => {
+    await assertFails(updateWithHistory(BOB, "comments_current/m1"));
+  });
+
+  it("owner creates a new board with its first history entry in one batch", async () => {
+    const fs = db(ALICE);
+    const boardRef = doc(collection(fs, "boards_current"));
+    const batch = writeBatch(fs);
+    batch.set(boardRef, {
+      ...createFields(ALICE),
+      userId: ALICE,
+      ownerId: ALICE,
+    });
+    batch.set(doc(collection(boardRef, "history")), {
+      ...entry(ALICE),
+      changeType: "create",
+    });
+    batch.set(doc(fs, `board_memberships/${boardRef.id}_${ALICE}`), {
+      id: `${boardRef.id}_${ALICE}`,
+      boardId: boardRef.id,
+      userId: ALICE,
+      role: "owner",
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  const createWithHistory = (
+    uid: string,
+    coll: string,
+    data: Record<string, unknown>,
+    by = uid,
+  ) => {
+    const fs = db(uid);
+    const ref = doc(collection(fs, coll));
+    const batch = writeBatch(fs);
+    batch.set(ref, { ...createFields(uid), ...data });
+    batch.set(doc(collection(ref, "history")), {
+      ...entry(by),
+      changeType: "create",
+    });
+    return batch.commit();
+  };
+
+  const children = [
+    ["lists_current", { boardId: "b1", title: "L", position: 0 }],
+    ["cards_current", { listId: "l1", title: "C", position: 0 }],
+    ["comments_current", { cardId: "c1", userId: BOB, content: "x" }],
+  ] as const;
+
+  for (const [coll, data] of children) {
+    it(`${coll}: editor creates a new doc with its first history entry in one batch`, async () => {
+      await assertSucceeds(createWithHistory(BOB, coll, data));
+    });
+
+    it(`${coll}: first history entry with forged createdBy rejected`, async () => {
+      await assertFails(createWithHistory(BOB, coll, data, ALICE));
+    });
+
+    it(`${coll}: viewer and stranger cannot create doc + history`, async () => {
+      await assertFails(createWithHistory(CAROL, coll, data));
+      await assertFails(createWithHistory(DAVE, coll, data));
+    });
+  }
+});
+
+describe("activities create", () => {
+  const activity = (uid: string, boardId: string, action = "CREATE_LIST") => ({
+    boardId,
+    userId: uid,
+    action,
+    details: {},
+    createdAt: serverTimestamp(),
+  });
+  const add = (uid: string, data: Record<string, unknown>) =>
+    setDoc(doc(collection(db(uid), "activities")), data);
+
+  it("owner and editor can log on their board", async () => {
+    await assertSucceeds(add(ALICE, activity(ALICE, "b1")));
+    await assertSucceeds(add(BOB, activity(BOB, "b1")));
+  });
+
+  it("legacy owner (no membership doc) can log", async () => {
+    await assertSucceeds(add(ALICE, activity(ALICE, "bL")));
+  });
+
+  it("stranger cannot log on a board they are not on", async () => {
+    await assertFails(add(DAVE, activity(DAVE, "b1")));
+    await assertFails(add(MALLORY, activity(MALLORY, "b1")));
+  });
+
+  it("viewer cannot log ordinary activity", async () => {
+    await assertFails(add(CAROL, activity(CAROL, "b1", "COMMENT")));
+  });
+
+  it("viewer can log their own JOIN_BOARD; a non-member cannot", async () => {
+    await assertSucceeds(add(CAROL, activity(CAROL, "b1", "JOIN_BOARD")));
+    await assertFails(add(DAVE, activity(DAVE, "b1", "JOIN_BOARD")));
+  });
+
+  it("forged author id rejected", async () => {
+    await assertFails(add(BOB, activity(ALICE, "b1")));
+    await assertFails(add(CAROL, activity(ALICE, "b1", "JOIN_BOARD")));
+  });
+
+  it("client-supplied createdAt rejected", async () => {
+    await assertFails(
+      add(BOB, { ...activity(BOB, "b1"), createdAt: Timestamp.now() }),
+    );
+  });
+});
+
 // Rules are not filters: these mirror the exact queries in lib/firebase-service.ts and must stay
 // provably readable under the read rules, or the app breaks even though single-doc reads pass.
 describe("app queries under read rules", () => {
