@@ -35,7 +35,8 @@ interface CardDetailDialogProps {
   boardId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCardUpdated: (updatedCard: Card, oldListId?: string) => void;
+  /** For callers whose cards do not come from the realtime listener. */
+  onCardUpdated?: (updatedCard: Card) => void;
 }
 
 export function CardDetailDialog({
@@ -115,7 +116,7 @@ export function CardDetailDialog({
         const updatedFields = { [field]: value };
         await cardService.updateCard(card.id, user.uid, updatedFields);
         const updatedCard = { ...card, ...updatedFields };
-        onCardUpdated(updatedCard);
+        onCardUpdated?.(updatedCard);
         toast({ title: `Card ${field} updated successfully` });
 
         if (field === "title") setIsEditingTitle(false);
@@ -176,7 +177,7 @@ export function CardDetailDialog({
             assigneeIds: next,
           });
           savedAssignees.current = next;
-          onCardUpdated({ ...card, assigneeIds: next });
+          onCardUpdated?.({ ...card, assigneeIds: next });
         } catch (error) {
           console.error("Error updating card assignees:", error);
           saveFailed.current = true;
@@ -203,7 +204,7 @@ export function CardDetailDialog({
     const newStatus = card.status === "done" ? "active" : "done";
     try {
       await cardService.updateCard(card.id, user.uid, { status: newStatus });
-      onCardUpdated({ ...card, status: newStatus });
+      onCardUpdated?.({ ...card, status: newStatus });
       toast({ title: `Card marked as ${newStatus}` });
     } catch (error) {
       console.error(`Error updating card status:`, error);
@@ -214,7 +215,7 @@ export function CardDetailDialog({
     if (!canEdit) return;
     try {
       await cardService.updateCard(card.id, user.uid, { status: "archived" });
-      onCardUpdated({ ...card, status: "archived" });
+      onCardUpdated?.({ ...card, status: "archived" });
       onOpenChange(false);
       toast({ title: "Card archived" });
     } catch (error) {
@@ -226,7 +227,7 @@ export function CardDetailDialog({
     if (!canEdit) return;
     try {
       await cardService.deleteCard(card.id, user.uid);
-      onCardUpdated({ ...card, status: "deleted" });
+      onCardUpdated?.({ ...card, status: "deleted" });
       onOpenChange(false);
       toast({ title: "Card deleted" });
     } catch (error) {

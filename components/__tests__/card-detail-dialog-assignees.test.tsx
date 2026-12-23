@@ -56,7 +56,6 @@ const renderDialog = (card: Card = baseCard, ctx: BoardContextValue = shared) =>
           boardId="board1"
           open={true}
           onOpenChange={vi.fn()}
-          onCardUpdated={vi.fn()}
         />
       </MockBoardProvider>
     </AuthProvider>,

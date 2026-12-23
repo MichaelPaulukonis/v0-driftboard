@@ -21,13 +21,11 @@ import { Plus } from "lucide-react";
 interface CreateListDialogProps {
   boardId: string;
   listsCount: number;
-  onListCreated: () => void;
 }
 
 export function CreateListDialog({
   boardId,
   listsCount,
-  onListCreated,
 }: CreateListDialogProps) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
@@ -45,7 +43,6 @@ export function CreateListDialog({
       await listService.createList(boardId, user.uid, title.trim(), listsCount);
       setTitle("");
       setOpen(false);
-      onListCreated();
     } catch (error) {
       console.error("Error creating list:", error);
       const code = (error as any)?.code;

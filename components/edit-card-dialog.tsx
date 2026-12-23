@@ -22,14 +22,12 @@ interface EditCardDialogProps {
   card: Card;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCardUpdated: () => void;
 }
 
 export function EditCardDialog({
   card,
   open,
   onOpenChange,
-  onCardUpdated,
 }: EditCardDialogProps) {
   const { user } = useAuth();
   const [title, setTitle] = useState(card.title);
@@ -60,7 +58,6 @@ export function EditCardDialog({
         description: description.trim(),
       });
       onOpenChange(false);
-      onCardUpdated();
     } catch (error) {
       console.error("Error updating card:", error);
       const code = (error as any)?.code;

@@ -57,8 +57,6 @@ import { AssigneeBadges } from "./assignee-badges";
 interface CardItemProps {
   card: Card;
   boardId: string;
-  onCardUpdated: () => void;
-  onCardDeleted: () => void;
 }
 
 type State = { type: "idle" } | { type: "dragging" };
@@ -66,12 +64,7 @@ type State = { type: "idle" } | { type: "dragging" };
 const idleState: State = { type: "idle" };
 const draggingState: State = { type: "dragging" };
 
-export function CardItem({
-  card,
-  boardId,
-  onCardUpdated,
-  onCardDeleted,
-}: CardItemProps) {
+export function CardItem({ card, boardId }: CardItemProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const { instanceId, can, isShared, boardMembers } = useBoardContext();
@@ -168,7 +161,6 @@ export function CardItem({
         title: "Card Updated",
         description: `Card "${card.title}" moved to ${status}.`,
       });
-      onCardUpdated();
     } catch (error) {
       console.error(`Error setting card status to ${status}:`, error);
       toast({
@@ -190,7 +182,6 @@ export function CardItem({
         title: "Card Deleted",
         description: `Card "${card.title}" has been moved to the deleted view.`,
       });
-      onCardDeleted();
     } catch (error) {
       console.error("Error deleting card:", error);
       toast({
@@ -346,14 +337,12 @@ export function CardItem({
         card={card}
         open={showEditDialog}
         onOpenChange={setShowEditDialog}
-        onCardUpdated={onCardUpdated}
       />
       <CardDetailDialog
         card={card}
         boardId={boardId}
         open={showDetailDialog}
         onOpenChange={handleDetailDialogChange}
-        onCardUpdated={onCardUpdated}
       />
 
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>

@@ -41,8 +41,6 @@ const baseCard: Card = {
 
 const props = {
   boardId: "b1",
-  onCardUpdated: vi.fn(),
-  onCardDeleted: vi.fn(),
 };
 
 describe("CardItem comment count", () => {

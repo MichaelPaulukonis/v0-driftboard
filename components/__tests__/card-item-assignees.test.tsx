@@ -52,8 +52,6 @@ const card = (assigneeIds?: string[]): Card => ({
 
 const props = {
   boardId: "b1",
-  onCardUpdated: vi.fn(),
-  onCardDeleted: vi.fn(),
 };
 
 const shared = {

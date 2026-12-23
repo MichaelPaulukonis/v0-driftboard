@@ -22,12 +22,7 @@ const card: Card = {
 
 const ui = (c: Card) => (
   <AuthProvider>
-    <EditCardDialog
-      card={c}
-      open={true}
-      onOpenChange={vi.fn()}
-      onCardUpdated={vi.fn()}
-    />
+    <EditCardDialog card={c} open={true} onOpenChange={vi.fn()} />
   </AuthProvider>
 );
 

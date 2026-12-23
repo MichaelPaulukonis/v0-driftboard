@@ -11,11 +11,9 @@ vi.mock("@/lib/firebase-service", () => ({
 }));
 
 describe("CreateListDialog", () => {
-  const mockOnListCreated = vi.fn();
   const defaultProps = {
     boardId: "board-1",
     listsCount: 2,
-    onListCreated: mockOnListCreated,
   };
 
   beforeEach(() => {
@@ -113,8 +111,9 @@ describe("CreateListDialog", () => {
       );
     });
 
-    expect(mockOnListCreated).toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
   it("shows loading state while creating list", async () => {
@@ -169,7 +168,7 @@ describe("CreateListDialog", () => {
       /failed to create list/i,
     );
     expect(screen.getByLabelText(/list title/i)).toHaveValue("To Do");
-    expect(mockOnListCreated).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     consoleSpy.mockRestore();
   });
@@ -192,7 +191,7 @@ describe("CreateListDialog", () => {
 
     // Wait for the async operation to complete
     await waitFor(() => {
-      expect(mockOnListCreated).toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
   });
 

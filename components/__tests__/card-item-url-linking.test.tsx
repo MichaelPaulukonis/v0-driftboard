@@ -50,8 +50,6 @@ describe("CardItem URL Linking", () => {
   const mockProps = {
     card: mockCard,
     boardId: "board1",
-    onCardUpdated: vi.fn(),
-    onCardDeleted: vi.fn(),
   };
 
   it("should render URLs as clickable links in card description", () => {

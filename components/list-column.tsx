@@ -49,9 +49,6 @@ import {
 
 interface ListColumnProps {
   list: List & { items: Card[] };
-  onListUpdated: () => void;
-  onListDeleted: () => void;
-  onCardUpdated: () => void;
 }
 
 type State =
@@ -62,12 +59,7 @@ type State =
 const idle: State = { type: "idle" };
 const isCardOver: State = { type: "is-card-over" };
 
-export function ListColumn({
-  list,
-  onListUpdated,
-  onListDeleted,
-  onCardUpdated,
-}: ListColumnProps) {
+export function ListColumn({ list }: ListColumnProps) {
   const { user } = useAuth();
   const { instanceId, can } = useBoardContext();
   const [isEditing, setIsEditing] = useState(false);
@@ -164,7 +156,6 @@ export function ListColumn({
         title: editTitle.trim(),
       });
       setIsEditing(false);
-      onListUpdated();
     } catch (error) {
       console.error("Error updating list:", error);
       setEditError("Failed to update list. Please try again.");
@@ -193,7 +184,6 @@ export function ListColumn({
     setLoading(true);
     try {
       await listService.deleteList(list.id, user.uid);
-      onListDeleted();
     } catch (error) {
       console.error("Error deleting list:", error);
     } finally {
@@ -318,25 +308,14 @@ export function ListColumn({
               ref={cardContainerRef}
             >
               {list.items.map((card) => (
-                <CardItem
-                  key={card.id}
-                  card={card}
-                  boardId={list.boardId}
-                  onCardUpdated={onListUpdated} // Using onListUpdated for a general refresh
-                  onCardDeleted={onListUpdated} // Using onListUpdated for a general refresh
-                />
+                <CardItem key={card.id} card={card} boardId={list.boardId} />
               ))}
               {list.items.length === 0 && (
                 <div className="text-center py-6 text-muted-foreground font-serif text-sm">
                   No cards yet
                 </div>
               )}
-              {canCreateCard && (
-                <CreateCardDialog
-                  listId={list.id}
-                  onCardCreated={onListUpdated}
-                />
-              )}
+              {canCreateCard && <CreateCardDialog listId={list.id} />}
             </CardContent>
           </ColumnContext.Provider>
         </UICard>

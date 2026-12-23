@@ -22,10 +22,12 @@ vi.mock("../card-detail-dialog", () => ({
     open,
     onOpenChange,
     boardId,
+    onCardUpdated,
   }: {
     open: boolean;
     onOpenChange: () => void;
     boardId: string;
+    onCardUpdated?: () => void;
   }) =>
     open ? (
       <div
@@ -34,6 +36,9 @@ vi.mock("../card-detail-dialog", () => ({
         data-board-id={boardId}
       >
         Card Detail Dialog
+        <button type="button" onClick={() => onCardUpdated?.()}>
+          Simulate card update
+        </button>
       </div>
     ) : null,
 }));
@@ -61,8 +66,6 @@ vi.mock("../reparent-card-dialog", () => ({
 }));
 
 describe("ViewStatusDialog", () => {
-  const mockOnCardRestored = vi.fn();
-
   const mockCards: Card[] = [
     {
       id: "card-1",
@@ -111,7 +114,6 @@ describe("ViewStatusDialog", () => {
     boardId: "board-1",
     status: "done" as const,
     trigger: <button>View Done Cards</button>,
-    onCardRestored: mockOnCardRestored,
   };
 
   beforeEach(() => {
@@ -252,6 +254,26 @@ describe("ViewStatusDialog", () => {
     expect(screen.getByTestId("card-detail-dialog")).toBeInTheDocument();
   });
 
+  it("refetches cards after a card is updated from the detail dialog", async () => {
+    const user = userEvent.setup();
+    const { cardService, listService } = await import("@/lib/firebase-service");
+    (cardService.getCardsByStatus as any)
+      .mockResolvedValueOnce(mockCards)
+      .mockResolvedValueOnce([{ ...mockCards[0], title: "Renamed Card" }]);
+    (listService.getBoardLists as any).mockResolvedValue(mockLists);
+
+    render(<ViewStatusDialog {...defaultProps} />);
+
+    await user.click(screen.getByRole("button", { name: /view done cards/i }));
+    await screen.findByText("Test Card 1");
+    await user.click(screen.getAllByRole("button", { name: /view/i })[0]);
+    fireEvent.click(screen.getByText("Simulate card update"));
+
+    expect(await screen.findByText("Renamed Card")).toBeInTheDocument();
+    expect(screen.queryByText("Test Card 2")).not.toBeInTheDocument();
+    expect(cardService.getCardsByStatus).toHaveBeenCalledTimes(2);
+  });
+
   it("restores card directly when parent list is active", async () => {
     const user = userEvent.setup();
     const { cardService, listService } = await import("@/lib/firebase-service");
@@ -276,7 +298,7 @@ describe("ViewStatusDialog", () => {
         "test-user-id",
         "active",
       );
-      expect(mockOnCardRestored).toHaveBeenCalled();
+      expect(screen.queryByText("Test Card 1")).not.toBeInTheDocument();
     });
   });
 
@@ -329,7 +351,7 @@ describe("ViewStatusDialog", () => {
         "test-user-id",
         { listId: "new-list-id", status: "active" },
       );
-      expect(mockOnCardRestored).toHaveBeenCalled();
+      expect(screen.queryByText("Test Card 2")).not.toBeInTheDocument();
     });
   });
 
@@ -401,6 +423,8 @@ describe("ViewStatusDialog", () => {
       "test-user-id",
       "active",
     );
-    expect(mockOnCardRestored).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(screen.queryByText("Test Card 1")).not.toBeInTheDocument();
+    });
   });
 });

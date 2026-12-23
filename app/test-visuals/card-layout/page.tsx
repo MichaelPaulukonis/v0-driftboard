@@ -119,49 +119,19 @@ export default function CardLayoutTestPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-4 w-72 md:w-80">
                 <h2 className="font-semibold">Normal Card</h2>
-                <CardItem
-                  card={normalCard}
-                  boardId="test-board"
-                  onCardUpdated={() => {}}
-                  onCardDeleted={() => {}}
-                />
+                <CardItem card={normalCard} boardId="test-board" />
 
                 <h2 className="font-semibold">Long URL</h2>
-                <CardItem
-                  card={longUrlCard}
-                  boardId="test-board"
-                  onCardUpdated={() => {}}
-                  onCardDeleted={() => {}}
-                />
+                <CardItem card={longUrlCard} boardId="test-board" />
 
                 <h2 className="font-semibold">Unbroken Text</h2>
-                <CardItem
-                  card={unbrokenTextCard}
-                  boardId="test-board"
-                  onCardUpdated={() => {}}
-                  onCardDeleted={() => {}}
-                />
+                <CardItem card={unbrokenTextCard} boardId="test-board" />
                 <h2 className="font-semibold">Code Block</h2>
-                <CardItem
-                  card={codeBlockCard}
-                  boardId="test-board"
-                  onCardUpdated={() => {}}
-                  onCardDeleted={() => {}}
-                />
+                <CardItem card={codeBlockCard} boardId="test-board" />
                 <h2 className="font-semibold">Long Title</h2>
-                <CardItem
-                  card={unbrokenTitleCard}
-                  boardId="test-board"
-                  onCardUpdated={() => {}}
-                  onCardDeleted={() => {}}
-                />
+                <CardItem card={unbrokenTitleCard} boardId="test-board" />
                 <h2 className="font-semibold">File URL</h2>
-                <CardItem
-                  card={fileUrlCard}
-                  boardId="test-board"
-                  onCardUpdated={() => {}}
-                  onCardDeleted={() => {}}
-                />
+                <CardItem card={fileUrlCard} boardId="test-board" />
               </div>
 
               {/* Constrained container to mimic mobile on desktop */}
@@ -169,30 +139,10 @@ export default function CardLayoutTestPage() {
                 <div className="text-red-500 font-bold mb-2">
                   320px Width Constraint
                 </div>
-                <CardItem
-                  card={longUrlCard}
-                  boardId="test-board"
-                  onCardUpdated={() => {}}
-                  onCardDeleted={() => {}}
-                />
-                <CardItem
-                  card={unbrokenTextCard}
-                  boardId="test-board"
-                  onCardUpdated={() => {}}
-                  onCardDeleted={() => {}}
-                />
-                <CardItem
-                  card={unbrokenTitleCard}
-                  boardId="test-board"
-                  onCardUpdated={() => {}}
-                  onCardDeleted={() => {}}
-                />
-                <CardItem
-                  card={fileUrlCard}
-                  boardId="test-board"
-                  onCardUpdated={() => {}}
-                  onCardDeleted={() => {}}
-                />
+                <CardItem card={longUrlCard} boardId="test-board" />
+                <CardItem card={unbrokenTextCard} boardId="test-board" />
+                <CardItem card={unbrokenTitleCard} boardId="test-board" />
+                <CardItem card={fileUrlCard} boardId="test-board" />
               </div>
             </div>
           </div>

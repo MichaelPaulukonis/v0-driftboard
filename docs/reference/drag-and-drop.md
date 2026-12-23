@@ -7,6 +7,7 @@ This document provides a detailed overview of the drag-and-drop (DnD) functional
 The entire DnD feature is powered by **[@atlaskit/pragmatic-drag-and-drop](https://atlaskit.atlassian.com/packages/pragmatic-drag-and-drop)**. This library was chosen for its comprehensive feature set, performance, and flexibility in handling complex DnD scenarios.
 
 Key packages from the library used in this project are:
+
 - `@atlaskit/pragmatic-drag-and-drop/element/adapter`: For making HTML elements draggable and drop targets.
 - `@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge`: For detecting which edge of an element (top, bottom, left, right) is being targeted.
 - `@atlaskit/pragmatic-drag-and-drop-react-drop-indicator/box`: For rendering visual indicators where an item will be dropped.
@@ -19,9 +20,10 @@ The implementation revolves around two primary components:
 2.  **`ListColumn.tsx`**: Represents a vertical list. It acts as a **drop target** for cards, enabling them to be moved from other lists or dropped into an empty list.
 
 The logic is built on the following principles:
+
 - **Draggable Source**: Each card is a source, carrying its own data (`card` object) when a drag operation begins.
 - **Drop Targets**: Both individual cards and the list columns can be drop targets.
-- **Closest Edge Detection**: The "hitbox" package is used to determine if a user is trying to drop a card *above* or *below* another card, which is crucial for reordering.
+- **Closest Edge Detection**: The "hitbox" package is used to determine if a user is trying to drop a card _above_ or _below_ another card, which is crucial for reordering.
 - **Visual Feedback**: The UI provides clear visual cues during a drag operation, including changing the appearance of the dragged item and showing a `DropIndicator` line where the item will land.
 
 ## 3. Implementation Details
@@ -66,7 +68,7 @@ The `ListColumn` component is the primary drop target that orchestrates the fina
     - `moveCard(cardId, userId, newListId, newPosition)`
     - `reorderCards(cardUpdates: { id, listId, position }[], userId)`
 4.  **Firebase Update**: The service function sends the update request(s) to Firestore. These operations now interact with `cards_current` and create `history` documents. `reorderCards` uses a batch write for efficiency.
-5.  **UI Update**: After the drop, the `onCardUpdated` callback is invoked. This function currently triggers a full data reload for the board to ensure the UI reflects the new state.
+5.  **UI Update**: The board page's realtime Firestore listeners deliver the change; no refresh callback or reload is needed.
 
 ## 5. Potential Improvements
 

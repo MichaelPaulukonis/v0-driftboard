@@ -112,7 +112,6 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
 
     it("CreateListDialog surfaces permission-denied, unavailable, and generic errors, clears on cancel+reopen, and succeeds on retry", async () => {
       const user = userEvent.setup();
-      const onCreated = vi.fn();
       const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
       vi.mocked(listService.createList)
@@ -120,13 +119,7 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
         .mockRejectedValueOnce(createUnavailableError())
         .mockResolvedValueOnce("list-1");
 
-      render(
-        <CreateListDialog
-          boardId="b1"
-          listsCount={0}
-          onListCreated={onCreated}
-        />,
-      );
+      render(<CreateListDialog boardId="b1" listsCount={0} />);
       await user.click(screen.getByRole("button", { name: /add list/i }));
 
       const input = screen.getByLabelText(/list title/i);
@@ -155,15 +148,14 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
       // Retry succeeds
       await user.click(screen.getByRole("button", { name: /create list/i }));
       await waitFor(() => {
-        expect(onCreated).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       });
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(listService.createList).toHaveBeenCalledTimes(3);
       errSpy.mockRestore();
     });
 
     it("CreateCardDialog surfaces permission-denied, unavailable, and generic errors, clears on cancel+reopen, and succeeds on retry", async () => {
       const user = userEvent.setup();
-      const onCreated = vi.fn();
       const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
       vi.mocked(cardService.createCard)
@@ -171,7 +163,7 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
         .mockRejectedValueOnce(createUnavailableError())
         .mockResolvedValueOnce("card-1");
 
-      render(<CreateCardDialog listId="l1" onCardCreated={onCreated} />);
+      render(<CreateCardDialog listId="l1" />);
       await user.click(screen.getByRole("button", { name: /add a card/i }));
 
       const titleInput = screen.getByLabelText(/card title/i);
@@ -200,8 +192,9 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
       // Retry succeeds
       await user.click(screen.getByRole("button", { name: /create card/i }));
       await waitFor(() => {
-        expect(onCreated).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       });
+      expect(cardService.createCard).toHaveBeenCalledTimes(3);
       errSpy.mockRestore();
     });
 
@@ -281,12 +274,7 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
       );
 
       const { rerender: rerenderCard } = render(
-        <EditCardDialog
-          card={card}
-          open={true}
-          onOpenChange={vi.fn()}
-          onCardUpdated={onUpdated}
-        />,
+        <EditCardDialog card={card} open={true} onOpenChange={vi.fn()} />,
       );
 
       const cardTitle = screen.getByLabelText(/card title/i);
@@ -301,20 +289,10 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
 
       // Close and reopen resets dirty title and clears error
       rerenderCard(
-        <EditCardDialog
-          card={card}
-          open={false}
-          onOpenChange={vi.fn()}
-          onCardUpdated={onUpdated}
-        />,
+        <EditCardDialog card={card} open={false} onOpenChange={vi.fn()} />,
       );
       rerenderCard(
-        <EditCardDialog
-          card={card}
-          open={true}
-          onOpenChange={vi.fn()}
-          onCardUpdated={onUpdated}
-        />,
+        <EditCardDialog card={card} open={true} onOpenChange={vi.fn()} />,
       );
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(screen.getByLabelText(/card title/i)).toHaveValue("Original Card");
@@ -365,14 +343,7 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
         new Error("Update failed"),
       );
 
-      const { unmount } = render(
-        <ListColumn
-          list={list}
-          onListUpdated={vi.fn()}
-          onListDeleted={vi.fn()}
-          onCardUpdated={vi.fn()}
-        />,
-      );
+      const { unmount } = render(<ListColumn list={list} />);
 
       // Double-click list header to enter inline edit mode
       await user.dblClick(screen.getByText("Original List"));
@@ -463,11 +434,7 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
       u1();
 
       const { unmount: u2 } = render(
-        <CreateListDialog
-          boardId="b1"
-          listsCount={0}
-          onListCreated={vi.fn()}
-        />,
+        <CreateListDialog boardId="b1" listsCount={0} />,
       );
       await user.click(screen.getByRole("button", { name: /add list/i }));
       await user.type(screen.getByLabelText(/list title/i), "   ");
@@ -476,9 +443,7 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
       ).toBeDisabled();
       u2();
 
-      const { unmount: u3 } = render(
-        <CreateCardDialog listId="l1" onCardCreated={vi.fn()} />,
-      );
+      const { unmount: u3 } = render(<CreateCardDialog listId="l1" />);
       await user.click(screen.getByRole("button", { name: /add a card/i }));
       await user.type(screen.getByLabelText(/card title/i), "    ");
       expect(
@@ -494,15 +459,12 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
     });
 
     it("renders and trims very long titles and special characters safely in ListColumn and CreateCardDialog", async () => {
-      const onCreated = vi.fn();
       vi.mocked(cardService.createCard).mockResolvedValueOnce("card-new");
 
       const longTitle = `${"LongTitle_".repeat(50)} <script>alert(1)</script> & "quotes" 🚀`;
       const specialDesc = "Line 1\nLine 2 & < > \" ' ` $()";
 
-      const { unmount } = render(
-        <CreateCardDialog listId="l1" onCardCreated={onCreated} />,
-      );
+      const { unmount } = render(<CreateCardDialog listId="l1" />);
       fireEvent.click(screen.getByRole("button", { name: /add a card/i }));
 
       fireEvent.change(screen.getByLabelText(/card title/i), {
@@ -545,14 +507,7 @@ describe("Error-handling and edge-case tests (v0-driftboard-6o2)", () => {
           },
         ],
       };
-      render(
-        <ListColumn
-          list={listWithSpecialCard}
-          onListUpdated={vi.fn()}
-          onListDeleted={vi.fn()}
-          onCardUpdated={vi.fn()}
-        />,
-      );
+      render(<ListColumn list={listWithSpecialCard} />);
       expect(screen.getAllByText(longTitle)).toHaveLength(2);
     });
   });

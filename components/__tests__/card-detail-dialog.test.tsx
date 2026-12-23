@@ -47,7 +47,10 @@ const mockCard: Card = {
 
 import { MockBoardProvider } from "@/lib/__tests__/test-utils";
 
-const renderComponent = (card: Card = mockCard) => {
+const renderComponent = (
+  card: Card = mockCard,
+  onCardUpdated?: (updatedCard: Card) => void,
+) => {
   return render(
     <AuthProvider>
       <MockBoardProvider>
@@ -56,7 +59,7 @@ const renderComponent = (card: Card = mockCard) => {
           boardId="board1"
           open={true}
           onOpenChange={vi.fn()}
-          onCardUpdated={vi.fn()}
+          onCardUpdated={onCardUpdated}
         />
       </MockBoardProvider>
       <Toaster />
@@ -187,6 +190,22 @@ describe("CardDetailDialog", () => {
     );
   });
 
+  it("notifies onCardUpdated after a successful edit when provided", async () => {
+    (onAuthStateChanged as any).setMockUser(mockUser);
+    const onCardUpdated = vi.fn();
+    renderComponent(mockCard, onCardUpdated);
+    fireEvent.click(screen.getByText("Test Card"));
+    const input = await screen.findByDisplayValue("Test Card");
+    fireEvent.change(input, { target: { value: "Updated Title" } });
+    fireEvent.blur(input);
+
+    await waitFor(() =>
+      expect(onCardUpdated).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "card1", title: "Updated Title" }),
+      ),
+    );
+  });
+
   it("allows description editing on click", async () => {
     (onAuthStateChanged as any).setMockUser(mockUser);
     renderComponent();
@@ -238,7 +257,6 @@ describe("CardDetailDialog", () => {
             boardId="board1"
             open={true}
             onOpenChange={vi.fn()}
-            onCardUpdated={vi.fn()}
           />
         </MockBoardProvider>
       </AuthProvider>

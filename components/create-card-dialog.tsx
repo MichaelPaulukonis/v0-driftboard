@@ -21,15 +21,10 @@ import { Plus } from "lucide-react";
 
 interface CreateCardDialogProps {
   listId: string;
-  onCardCreated: () => void;
   trigger?: React.ReactNode;
 }
 
-export function CreateCardDialog({
-  listId,
-  onCardCreated,
-  trigger,
-}: CreateCardDialogProps) {
+export function CreateCardDialog({ listId, trigger }: CreateCardDialogProps) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -54,7 +49,6 @@ export function CreateCardDialog({
       setTitle("");
       setDescription("");
       setOpen(false);
-      onCardCreated();
     } catch (error) {
       console.error("Error creating card:", error);
       const code = (error as any)?.code;

@@ -21,14 +21,12 @@ interface ViewStatusDialogProps {
   boardId: string;
   status: "done" | "archived" | "deleted";
   trigger: React.ReactNode;
-  onCardRestored: () => void;
 }
 
 export function ViewStatusDialog({
   boardId,
   status,
   trigger,
-  onCardRestored,
 }: ViewStatusDialogProps) {
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
@@ -72,7 +70,6 @@ export function ViewStatusDialog({
       try {
         await cardService.updateCardStatus(card.id, user.uid, "active");
         setCards((prev) => prev.filter((c) => c.id !== card.id));
-        onCardRestored();
       } catch (error) {
         console.error("Failed to restore card:", error);
       }
@@ -91,7 +88,6 @@ export function ViewStatusDialog({
         status: "active",
       });
       setCards((prev) => prev.filter((c) => c.id !== cardToReparent.id));
-      onCardRestored();
     } catch (error) {
       console.error("Failed to reparent and restore card:", error);
     } finally {

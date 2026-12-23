@@ -59,8 +59,6 @@ import { Badge } from "@/components/ui/badge";
 import { canPerformAction, type PermissionAction } from "@/lib/permissions";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 
-const noop = () => {};
-
 export default function BoardPage() {
   const params = useParams();
   const router = useRouter();
@@ -570,7 +568,6 @@ export default function BoardPage() {
                     <CreateListDialog
                       boardId={boardId}
                       listsCount={boardState.orderedColumnIds.length}
-                      onListCreated={noop}
                     />
                   )}
                   <DropdownMenu>
@@ -592,7 +589,6 @@ export default function BoardPage() {
                             View Done
                           </DropdownMenuItem>
                         }
-                        onCardRestored={noop}
                       />
                       <ViewStatusDialog
                         boardId={boardId}
@@ -604,7 +600,6 @@ export default function BoardPage() {
                             View Archived
                           </DropdownMenuItem>
                         }
-                        onCardRestored={noop}
                       />
                       <ViewStatusDialog
                         boardId={boardId}
@@ -616,7 +611,6 @@ export default function BoardPage() {
                             View Deleted
                           </DropdownMenuItem>
                         }
-                        onCardRestored={noop}
                       />
                       <DropdownMenuSeparator />
                       <ViewDeletedListsDialog
@@ -628,7 +622,6 @@ export default function BoardPage() {
                             View Deleted Lists
                           </DropdownMenuItem>
                         }
-                        onListRestored={noop}
                       />
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -645,13 +638,7 @@ export default function BoardPage() {
                   icon={<Plus className="h-12 w-12" />}
                   title="No lists yet"
                   description="Create your first list to start organizing tasks and cards"
-                  action={
-                    <CreateListDialog
-                      boardId={boardId}
-                      listsCount={0}
-                      onListCreated={noop}
-                    />
-                  }
+                  action={<CreateListDialog boardId={boardId} listsCount={0} />}
                 />
               </div>
             ) : (
@@ -660,9 +647,6 @@ export default function BoardPage() {
                   <ListColumn
                     key={listId}
                     list={boardState.columnMap[listId]}
-                    onListUpdated={noop}
-                    onListDeleted={noop}
-                    onCardUpdated={noop}
                   />
                 ))}
               </div>
