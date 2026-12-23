@@ -106,18 +106,18 @@
 The project would greatly benefit from the following documentation:
 
 - **Product Requirements Document (PRD)**: A document outlining the project's goals, features, and user stories.
-  - *Suggestion*: Create `docs/requirements/PRD.md`.
+  - _Suggestion_: Create `docs/requirements/PRD.md`.
 - **Architecture Decision Records (ADRs)**: To document key architectural choices (e.g., why Firebase was chosen).
-  - *Suggestion*: Create a `/docs/decisions/` directory.
+  - _Suggestion_: Create a `/docs/decisions/` directory.
 - **Deployment Guide**: Instructions for deploying the application.
-  - *Suggestion*: Add a deployment section to the `README.md` or create `docs/deployment/DEPLOYMENT.md`.
+  - _Suggestion_: Add a deployment section to the `README.md` or create `docs/deployment/DEPLOYMENT.md`.
 - **Contributing Guidelines**: A `CONTRIBUTING.md` file explaining how to contribute to the project, including code style and pull request processes.
 - **Changelog**: A `CHANGELOG.md` to track changes across versions.
 - **Security Policy**: A `SECURITY.md` file outlining how to report security vulnerabilities.
 - **Data Model Definition**: A dedicated document detailing the full Firestore data model, including the `*_current` collections, `history` subcollections, and the `status` enum.
-  - *Suggestion*: Create `docs/data-model.md`.
+  - _Suggestion_: Create `docs/data-model.md`.
 - **Firebase Setup Guide**: A comprehensive guide on setting up Firebase for the project, including environment variables, service account keys, and initial deployment steps.
-  - *Suggestion*: Create `docs/firebase-setup.md`.
+  - _Suggestion_: Create `docs/firebase-setup.md`.
 
 ## 8. Technical Debt and Improvements
 
@@ -126,7 +126,7 @@ The project would greatly benefit from the following documentation:
   - **Inefficient Re-fetching**: Some actions trigger a full data reload of the entire board (`loadBoardData`), which is inefficient. A more granular state update strategy (e.g., updating only the affected list) would improve performance.
   - **Error Handling**: Error handling is mostly limited to `console.error`. A more user-friendly error reporting system (e.g., toasts or alerts) should be implemented.
 - **Performance Concerns**:
-  - The `getCardComments` function in `firebase-service.ts` fetches user data for each comment individually, which can lead to a classic N+1 query problem as the number of comments grows. This could be optimized by batching user data requests.
+  - The `getCardComments` function in `firebase-service.ts` reads each unique comment author's profile once per call, in parallel. Reads therefore scale with the number of distinct authors, not the number of comments.
 - **Security Considerations**:
   - **Critical**: Firebase Security Rules have been implemented to prevent unauthorized access to `*_current` collections and ensure `history` immutability.
 - **Dependency Management**:
@@ -142,8 +142,6 @@ The project would greatly benefit from the following documentation:
 
 ## 10. Recommendations and Next Steps
 
-- **Critical Issues**:
-  1.  **Optimize Comment Loading**: Refactor `getCardComments` to avoid the N+1 query problem.
 - **Documentation Improvements**:
   1.  **Rewrite the README.md**: Create a comprehensive README with a project description, feature list, tech stack, and a quick start guide.
   2.  **Add `CONTRIBUTING.md`**: To define contribution standards.

@@ -1024,6 +1024,48 @@ describe("Firebase Services", () => {
       expect(comments[0].status).toBe("active"); // Check status field instead of isDeleted
     });
 
+    it("reads each author's profile once and maps it to their comments", async () => {
+      const comment = (id: string, userId: string) => ({
+        id,
+        data: () => ({
+          content: id,
+          userId,
+          createdAt: { toDate: () => new Date() },
+          updatedAt: { toDate: () => new Date() },
+        }),
+      });
+      (getDocs as any).mockResolvedValue({
+        docs: [
+          comment("c1", "alice"),
+          comment("c2", "bob"),
+          comment("c3", "alice"),
+          comment("c4", "ghost"),
+          comment("c5", "bob"),
+        ],
+      });
+      (getDoc as any).mockImplementation(async (ref: { id: string }) => ({
+        exists: () => ref.id !== "ghost",
+        id: ref.id,
+        data: () => ({ displayName: `Name ${ref.id}` }),
+      }));
+
+      const comments = await commentService.getCardComments("card1");
+
+      expect(
+        vi
+          .mocked(getDoc)
+          .mock.calls.map(([ref]) => ref.path)
+          .sort(),
+      ).toEqual(["profiles/alice", "profiles/bob", "profiles/ghost"]);
+      expect(comments.map((c) => [c.id, c.user])).toEqual([
+        ["c1", { displayName: "Name alice", email: "Unknown" }],
+        ["c2", { displayName: "Name bob", email: "Unknown" }],
+        ["c3", { displayName: "Name alice", email: "Unknown" }],
+        ["c4", { displayName: undefined, email: "Unknown" }],
+        ["c5", { displayName: "Name bob", email: "Unknown" }],
+      ]);
+    });
+
     it("should create a comment with active status", async () => {
       const commentId = await commentService.createComment(
         "card1",

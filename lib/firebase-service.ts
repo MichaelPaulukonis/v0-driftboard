@@ -1328,23 +1328,30 @@ export const commentService = {
       orderBy("createdAt", "asc"),
     );
     const snap = await getDocs(q);
-    return Promise.all(
-      snap.docs.map(async (docSnap) => {
-        const data = docSnap.data();
-        const user = await userService.getUserById(data.userId);
-        return {
-          id: docSnap.id,
-          ...data,
-          createdAt: (data.createdAt as Timestamp).toDate(),
-          updatedAt: (data.updatedAt as Timestamp).toDate(),
-          editHistory: [],
-          user: {
-            displayName: user?.displayName,
-            email: user?.email || "Unknown",
-          },
-        } as unknown as CommentWithUser;
-      }),
+    // One profile read per unique author, not per comment.
+    const userIds = [...new Set(snap.docs.map((d) => d.data().userId))];
+    const users = new Map(
+      await Promise.all(
+        userIds.map(
+          async (id) => [id, await userService.getUserById(id)] as const,
+        ),
+      ),
     );
+    return snap.docs.map((docSnap) => {
+      const data = docSnap.data();
+      const user = users.get(data.userId);
+      return {
+        id: docSnap.id,
+        ...data,
+        createdAt: (data.createdAt as Timestamp).toDate(),
+        updatedAt: (data.updatedAt as Timestamp).toDate(),
+        editHistory: [],
+        user: {
+          displayName: user?.displayName,
+          email: user?.email || "Unknown",
+        },
+      } as unknown as CommentWithUser;
+    });
   },
 
   async updateComment(
