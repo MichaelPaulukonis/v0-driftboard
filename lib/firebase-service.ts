@@ -60,6 +60,12 @@ const toCard = (docSnap: QueryDocumentSnapshot<DocumentData>): Card => {
   } as Card;
 };
 
+// Firestore caps "in" filters at 30 values, so longer ID lists need one query per chunk.
+const chunkIds = (ids: string[], size = 10): string[][] =>
+  Array.from({ length: Math.ceil(ids.length / size) }, (_, i) =>
+    ids.slice(i * size, (i + 1) * size),
+  );
+
 export interface FirebaseBoard extends Omit<Board, "createdAt" | "updatedAt"> {
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -322,9 +328,7 @@ export const boardService = {
     if (allBoardIds.length === 0) return [];
 
     const boards: Board[] = [];
-    const batchSize = 10;
-    for (let i = 0; i < allBoardIds.length; i += batchSize) {
-      const chunk = allBoardIds.slice(i, i + batchSize);
+    for (const chunk of chunkIds(allBoardIds)) {
       const boardsQuery = query(
         collection(db, "boards_current"),
         where("__name__", "in", chunk),
@@ -989,21 +993,30 @@ export const cardService = {
 
   async getBoardCards(listIds: string[]): Promise<Card[]> {
     if (listIds.length === 0) return [];
-    const q = query(
-      collection(db, "cards_current"),
-      where("listId", "in", listIds),
-      where("status", "==", "active"),
-      orderBy("position", "asc"),
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map(
-      (doc) =>
-        ({
-          id: doc.id,
-          ...doc.data(),
-          createdAt: (doc.data().createdAt as Timestamp).toDate(),
-          updatedAt: (doc.data().updatedAt as Timestamp).toDate(),
-        }) as Card,
+    const cards: Card[] = [];
+    for (const chunk of chunkIds(listIds)) {
+      const q = query(
+        collection(db, "cards_current"),
+        where("listId", "in", chunk),
+        where("status", "==", "active"),
+        orderBy("position", "asc"),
+      );
+      const snap = await getDocs(q);
+      cards.push(
+        ...snap.docs.map(
+          (doc) =>
+            ({
+              id: doc.id,
+              ...doc.data(),
+              createdAt: (doc.data().createdAt as Timestamp).toDate(),
+              updatedAt: (doc.data().updatedAt as Timestamp).toDate(),
+            }) as Card,
+        ),
+      );
+    }
+    // Each query only orders its own chunk. Firestore breaks position ties by document ID.
+    return cards.sort(
+      (a, b) => a.position - b.position || (a.id < b.id ? -1 : 1),
     );
   },
 
@@ -1020,9 +1033,7 @@ export const cardService = {
     const listIds = listsSnap.docs.map((doc) => doc.id);
     if (listIds.length === 0) return [];
     const cards: Card[] = [];
-    const batchSize = 10;
-    for (let i = 0; i < listIds.length; i += batchSize) {
-      const chunk = listIds.slice(i, i + batchSize);
+    for (const chunk of chunkIds(listIds)) {
       const q = query(
         collection(db, "cards_current"),
         where("listId", "in", chunk),

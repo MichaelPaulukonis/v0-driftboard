@@ -1756,6 +1756,47 @@ describe("Firebase Services", () => {
       expect(doneCards.map((c) => c.id)).toEqual(["c2", "c1"]);
     });
 
+    it("cardService.getBoardCards chunks 31+ lists and merges cards in position order", async () => {
+      const listIds = Array.from({ length: 35 }, (_, i) => `l${i}`);
+      // Two cards per list: positions descend as list index ascends, so every
+      // chunk interleaves with the others, and a position-100 card ties across all.
+      const stored = listIds.flatMap((listId, i) => [
+        { id: `a${String(34 - i).padStart(2, "0")}`, listId, position: 34 - i },
+        { id: `z${String(34 - i).padStart(2, "0")}`, listId, position: 100 },
+      ]);
+      const inCalls = () =>
+        vi.mocked(where).mock.calls.filter(([, op]) => op === "in");
+      // Behaves like Firestore: rejects oversized "in", orders by position then id.
+      vi.mocked(getDocs).mockImplementation((async () => {
+        const ids = inCalls().at(-1)![2] as string[];
+        if (ids.length > 30) throw new Error("'in' supports up to 30 values");
+        return {
+          docs: stored
+            .filter((c) => ids.includes(c.listId))
+            .sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1))
+            .map(({ id, ...data }) => ({
+              id,
+              data: () => ({
+                ...data,
+                createdAt: ts(new Date(1000)),
+                updatedAt: ts(new Date(1000)),
+              }),
+            })),
+        };
+      }) as any);
+
+      const cards = await cardService.getBoardCards(listIds);
+
+      expect(inCalls().flatMap(([, , ids]) => ids)).toEqual(listIds);
+      // Same order one uncapped query would give: position, then document id.
+      expect(cards.map((c) => c.id)).toEqual(stored.map((c) => c.id).sort());
+      expect(cards[0]).toMatchObject({
+        listId: "l34",
+        position: 0,
+        createdAt: new Date(1000),
+      });
+    });
+
     it("commentService.updateComment updates content and records history", async () => {
       const tx = nextTransaction({
         cardId: "c1",
