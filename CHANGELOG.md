@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Board export and MCP board reads no longer fail on boards with more than 30 lists.
 - The board page no longer goes stale when the same board is changed in another tab.
 - New and restored cards no longer collide with an existing card's position after a card was completed or deleted.
 - Card detail dialog header (title, actions menu, close button) now stays pinned while the description and comments scroll, and the close button no longer overlaps the actions menu.
